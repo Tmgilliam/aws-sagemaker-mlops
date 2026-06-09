@@ -2,6 +2,9 @@
 
 **MTP Portfolio Project** | Dr. Tatianna Gilliam, Cloud & AI Architect (AZ-305 | AI-102 | AZ-104)
 
+> **Public repo:** [github.com/Tmgilliam/aws-sagemaker-mlops](https://github.com/Tmgilliam/aws-sagemaker-mlops)  
+> **Monorepo copy:** [MTP-Projects/aws-sagemaker-mlops](https://github.com/Tmgilliam/MTP-Projects/tree/main/aws-sagemaker-mlops)
+
 > **MLS-C01 Path:** Third cert in the AWS track. This project completes the multi-cloud ML platform trilogy alongside Vertex AI (Scalable Simulation Framework) and Azure ML (ERP AI Delay Risk Phase 2).
 
 ---
