@@ -22,13 +22,13 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ModelVariant:
     """Configuration for a model variant in A/B test."""
-    
+
     name: str
     model_data_url: str
     instance_type: str = "ml.m5.large"
     initial_instance_count: int = 1
     initial_weight: float = 50.0
-    
+
     def to_production_variant(self) -> Dict[str, Any]:
         """Convert to SageMaker production variant format."""
         return {
@@ -43,7 +43,7 @@ class ModelVariant:
 @dataclass
 class ABTestConfig:
     """Configuration for an A/B test experiment."""
-    
+
     experiment_name: str
     control_variant: ModelVariant
     treatment_variant: ModelVariant
@@ -52,11 +52,11 @@ class ABTestConfig:
     end_time: Optional[datetime] = None
     success_metric: str = "f1_score"
     minimum_sample_size: int = 1000
-    
+
     def __post_init__(self):
         if self.start_time is None:
             self.start_time = datetime.utcnow()
-        
+
         self.control_variant.initial_weight = 100 - self.traffic_split
         self.treatment_variant.initial_weight = self.traffic_split
 
@@ -64,7 +64,7 @@ class ABTestConfig:
 class ABTestManager:
     """
     Manages A/B testing for delay risk model endpoints.
-    
+
     Features:
     - Traffic splitting between model versions
     - Gradual rollout support
@@ -80,7 +80,7 @@ class ABTestManager:
     ) -> None:
         """
         Initialize A/B test manager.
-        
+
         Args:
             endpoint_name: Base endpoint name.
             role_arn: SageMaker execution role ARN.
@@ -92,7 +92,7 @@ class ABTestManager:
         self._sm_session = sagemaker.Session(boto_session=self._boto_session)
         self._sm_client = self._boto_session.client("sagemaker")
         self._cw_client = self._boto_session.client("cloudwatch")
-        
+
         self._active_experiments: Dict[str, ABTestConfig] = {}
 
     def create_ab_test_endpoint(
@@ -102,11 +102,11 @@ class ABTestManager:
     ) -> Dict[str, Any]:
         """
         Create an A/B test endpoint with two model variants.
-        
+
         Args:
             config: A/B test configuration.
             image_uri: Container image URI.
-        
+
         Returns:
             Endpoint creation metadata.
         """
@@ -118,7 +118,7 @@ class ABTestManager:
                 py_version="py3",
                 instance_type=config.control_variant.instance_type,
             )
-        
+
         control_model = Model(
             image_uri=image_uri,
             model_data=config.control_variant.model_data_url,
@@ -127,7 +127,7 @@ class ABTestManager:
             name=f"erp-delay-risk-{config.control_variant.name}",
         )
         control_model.create()
-        
+
         treatment_model = Model(
             image_uri=image_uri,
             model_data=config.treatment_variant.model_data_url,
@@ -136,9 +136,9 @@ class ABTestManager:
             name=f"erp-delay-risk-{config.treatment_variant.name}",
         )
         treatment_model.create()
-        
+
         endpoint_config_name = f"{self.endpoint_name}-config"
-        
+
         self._sm_client.create_endpoint_config(
             EndpointConfigName=endpoint_config_name,
             ProductionVariants=[
@@ -146,14 +146,14 @@ class ABTestManager:
                 config.treatment_variant.to_production_variant(),
             ],
         )
-        
+
         self._sm_client.create_endpoint(
             EndpointName=self.endpoint_name,
             EndpointConfigName=endpoint_config_name,
         )
-        
+
         self._active_experiments[config.experiment_name] = config
-        
+
         return {
             "endpoint_name": self.endpoint_name,
             "experiment_name": config.experiment_name,
@@ -169,11 +169,11 @@ class ABTestManager:
     ) -> Dict[str, Any]:
         """
         Update traffic split between variants.
-        
+
         Args:
             control_weight: Weight for control variant.
             treatment_weight: Weight for treatment variant.
-        
+
         Returns:
             Update metadata.
         """
@@ -190,7 +190,7 @@ class ABTestManager:
                 },
             ],
         )
-        
+
         return {
             "endpoint_name": self.endpoint_name,
             "new_split": f"{control_weight}% / {treatment_weight}%",
@@ -204,18 +204,18 @@ class ABTestManager:
     ) -> Dict[str, Any]:
         """
         Perform gradual rollout to treatment variant.
-        
+
         Args:
             target_treatment_weight: Final treatment weight.
             steps: Number of rollout steps.
             step_duration_minutes: Duration between steps.
-        
+
         Returns:
             Rollout plan.
         """
         current_weight = 0
         weight_increment = target_treatment_weight / steps
-        
+
         rollout_plan = []
         for step in range(1, steps + 1):
             current_weight = min(current_weight + weight_increment, target_treatment_weight)
@@ -224,7 +224,7 @@ class ABTestManager:
                 "treatment_weight": round(current_weight, 1),
                 "control_weight": round(100 - current_weight, 1),
             })
-        
+
         return {
             "total_steps": steps,
             "step_duration_minutes": step_duration_minutes,
@@ -238,16 +238,16 @@ class ABTestManager:
     ) -> Dict[str, Dict[str, float]]:
         """
         Get metrics for each variant from CloudWatch.
-        
+
         Args:
             start_time: Start of measurement period.
             end_time: End of measurement period.
-        
+
         Returns:
             Metrics by variant.
         """
         metrics = {}
-        
+
         for variant_name in ["control", "treatment"]:
             response = self._cw_client.get_metric_statistics(
                 Namespace="AWS/SageMaker",
@@ -261,11 +261,11 @@ class ABTestManager:
                 Period=3600,
                 Statistics=["Sum"],
             )
-            
+
             total_invocations = sum(
                 dp["Sum"] for dp in response.get("Datapoints", [])
             )
-            
+
             latency_response = self._cw_client.get_metric_statistics(
                 Namespace="AWS/SageMaker",
                 MetricName="ModelLatency",
@@ -278,12 +278,12 @@ class ABTestManager:
                 Period=3600,
                 Statistics=["Average", "p99"],
             )
-            
+
             metrics[variant_name] = {
                 "invocations": total_invocations,
                 "avg_latency_ms": latency_response.get("Datapoints", [{}])[0].get("Average", 0) / 1000,
             }
-        
+
         return metrics
 
     def evaluate_experiment(
@@ -295,21 +295,21 @@ class ABTestManager:
     ) -> Dict[str, Any]:
         """
         Evaluate A/B test results.
-        
+
         Args:
             experiment_name: Name of the experiment.
             control_metrics: Metrics from control variant.
             treatment_metrics: Metrics from treatment variant.
             alpha: Significance level.
-        
+
         Returns:
             Experiment evaluation.
         """
         control_f1 = control_metrics.get("f1_score", 0)
         treatment_f1 = treatment_metrics.get("f1_score", 0)
-        
+
         relative_improvement = (treatment_f1 - control_f1) / control_f1 * 100 if control_f1 > 0 else 0
-        
+
         if relative_improvement > 5:
             recommendation = "DEPLOY_TREATMENT"
             rationale = f"Treatment shows {relative_improvement:.1f}% improvement in F1 score"
@@ -319,7 +319,7 @@ class ABTestManager:
         else:
             recommendation = "CONTINUE_TEST"
             rationale = "No significant difference detected, continue testing"
-        
+
         return {
             "experiment_name": experiment_name,
             "control_f1": control_f1,
@@ -335,10 +335,10 @@ class ABTestManager:
     ) -> Dict[str, Any]:
         """
         Promote winning variant to 100% traffic.
-        
+
         Args:
             winner_variant: Name of the winning variant.
-        
+
         Returns:
             Promotion metadata.
         """
@@ -346,14 +346,14 @@ class ABTestManager:
             control_weight, treatment_weight = 100, 0
         else:
             control_weight, treatment_weight = 0, 100
-        
+
         return self.update_traffic_split(control_weight, treatment_weight)
 
 
 def ab_test_cli():
     """CLI for A/B test operations."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="A/B test management")
     parser.add_argument("--action", choices=["create", "update-split", "metrics", "evaluate"])
     parser.add_argument("--endpoint-name", default="erp-delay-risk-ab-test")
@@ -363,13 +363,13 @@ def ab_test_cli():
     parser.add_argument("--split", type=float, default=50.0, help="Treatment traffic %")
     parser.add_argument("--region", default=None)
     args = parser.parse_args()
-    
+
     manager = ABTestManager(
         endpoint_name=args.endpoint_name,
         role_arn=args.role,
         region=args.region,
     )
-    
+
     if args.action == "create":
         config = ABTestConfig(
             experiment_name="delay-risk-v2-test",
@@ -382,7 +382,7 @@ def ab_test_cli():
         result = manager.update_traffic_split(100 - args.split, args.split)
     else:
         result = {"error": "Unknown action"}
-    
+
     print(json.dumps(result, indent=2, default=str))
 
 

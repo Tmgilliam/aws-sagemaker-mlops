@@ -89,14 +89,14 @@ class TestCategoricalEncoding:
     def test_encoding_produces_numeric(self, sample_data: pd.DataFrame) -> None:
         """Categorical encoding should produce numeric values."""
         encoded = _encode_categoricals(sample_data)
-        
+
         for col in CATEGORICAL_COLUMNS:
             assert pd.api.types.is_numeric_dtype(encoded[col]), f"{col} should be numeric"
 
     def test_encoding_preserves_other_columns(self, sample_data: pd.DataFrame) -> None:
         """Non-categorical columns should remain unchanged."""
         encoded = _encode_categoricals(sample_data)
-        
+
         for col in FEATURE_COLUMNS:
             if col not in CATEGORICAL_COLUMNS:
                 pd.testing.assert_series_equal(
@@ -111,7 +111,7 @@ class TestCategoricalEncoding:
     def test_same_category_gets_same_code(self, sample_data: pd.DataFrame) -> None:
         """Same categorical value should get same encoded value."""
         encoded = _encode_categoricals(sample_data)
-        
+
         cust001_codes = encoded[sample_data["customer_id"] == "CUST001"]["customer_id"].unique()
         assert len(cust001_codes) == 1
 
@@ -122,7 +122,7 @@ class TestQualityReport:
     def test_report_contains_required_keys(self, sample_data: pd.DataFrame) -> None:
         """Quality report should contain all required keys."""
         report = _build_quality_report(sample_data)
-        
+
         required_keys = ["row_count", "null_rates", "class_balance", "features", "target"]
         for key in required_keys:
             assert key in report, f"Report missing key: {key}"
@@ -141,14 +141,14 @@ class TestQualityReport:
     def test_report_null_rates_in_range(self, null_data: pd.DataFrame) -> None:
         """Null rates should be between 0 and 1."""
         report = _build_quality_report(null_data)
-        
+
         for col, rate in report["null_rates"].items():
             assert 0 <= rate <= 1, f"Invalid null rate for {col}: {rate}"
 
     def test_report_features_match_constants(self, sample_data: pd.DataFrame) -> None:
         """Reported features should match module constants."""
         report = _build_quality_report(sample_data)
-        
+
         expected_features = set(FEATURE_COLUMNS + CATEGORICAL_COLUMNS)
         actual_features = set(report["features"])
         assert expected_features == actual_features
@@ -171,12 +171,12 @@ class TestPreprocessingIntegration:
     def test_full_preprocessing_flow(self, sample_data: pd.DataFrame) -> None:
         """Test complete preprocessing pipeline."""
         _validate_schema(sample_data)
-        
+
         encoded = _encode_categoricals(sample_data)
-        
+
         model_columns = FEATURE_COLUMNS + CATEGORICAL_COLUMNS + [TARGET_COLUMN, "order_id"]
         prepared = encoded[model_columns].dropna()
-        
+
         assert len(prepared) > 0
         assert all(col in prepared.columns for col in model_columns)
 
@@ -184,10 +184,10 @@ class TestPreprocessingIntegration:
         """Preprocessing should handle nulls correctly."""
         _validate_schema(null_data)
         encoded = _encode_categoricals(null_data)
-        
+
         model_columns = FEATURE_COLUMNS + CATEGORICAL_COLUMNS + [TARGET_COLUMN, "order_id"]
         prepared = encoded[model_columns].dropna()
-        
+
         assert len(prepared) < len(null_data)
         assert prepared.isna().sum().sum() == 0
 
@@ -196,10 +196,10 @@ class TestPreprocessingIntegration:
         encoded = _encode_categoricals(sample_data)
         model_columns = FEATURE_COLUMNS + CATEGORICAL_COLUMNS + [TARGET_COLUMN, "order_id"]
         prepared = encoded[model_columns]
-        
+
         with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as f:
             prepared.to_csv(f.name, index=False)
             reloaded = pd.read_csv(f.name)
-        
+
         assert len(reloaded) == len(prepared)
         assert list(reloaded.columns) == list(prepared.columns)

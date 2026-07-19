@@ -30,7 +30,7 @@ def trained_model_and_data() -> tuple:
     np.random.seed(42)
     n_train = 200
     n_test = 50
-    
+
     def generate_data(n: int) -> pd.DataFrame:
         data = {
             "order_priority": np.random.randint(1, 6, n),
@@ -49,10 +49,10 @@ def trained_model_and_data() -> tuple:
             "order_id": [f"SO{i:06d}" for i in range(n)],
         }
         return pd.DataFrame(data)
-    
+
     train_df = generate_data(n_train)
     test_df = generate_data(n_test)
-    
+
     model = RandomForestClassifier(
         n_estimators=50,
         max_depth=10,
@@ -60,7 +60,7 @@ def trained_model_and_data() -> tuple:
         class_weight="balanced",
     )
     model.fit(train_df[FEATURE_COLUMNS], train_df[TARGET_COLUMN])
-    
+
     return model, test_df
 
 
@@ -69,22 +69,22 @@ def perfect_model_and_data() -> tuple:
     """Create a model with perfect predictions for edge case testing."""
     np.random.seed(42)
     n = 100
-    
+
     data = {col: np.random.uniform(0, 1, n) for col in FEATURE_COLUMNS}
     data["late_flag"] = np.array([0] * 50 + [1] * 50)
     data["order_id"] = [f"SO{i:06d}" for i in range(n)]
     test_df = pd.DataFrame(data)
-    
+
     class PerfectModel:
         def predict(self, X):
             return np.array([0] * 50 + [1] * 50)
-        
+
         def predict_proba(self, X):
             probs = np.zeros((len(X), 2))
             probs[:50, 0] = 1.0
             probs[50:, 1] = 1.0
             return probs
-    
+
     return PerfectModel(), test_df
 
 
@@ -94,73 +94,73 @@ class TestMetricsCalculation:
     def test_f1_score_calculation(self, trained_model_and_data: tuple) -> None:
         """F1 score should be calculated correctly."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         f1 = f1_score(y_test, predictions)
-        
+
         assert 0 <= f1 <= 1
 
     def test_auc_calculation(self, trained_model_and_data: tuple) -> None:
         """AUC should be calculated correctly."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         probabilities = model.predict_proba(x_test)[:, 1]
         auc = roc_auc_score(y_test, probabilities)
-        
+
         assert 0 <= auc <= 1
 
     def test_precision_calculation(self, trained_model_and_data: tuple) -> None:
         """Precision should be calculated correctly."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         precision = precision_score(y_test, predictions, zero_division=0)
-        
+
         assert 0 <= precision <= 1
 
     def test_recall_calculation(self, trained_model_and_data: tuple) -> None:
         """Recall should be calculated correctly."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         recall = recall_score(y_test, predictions, zero_division=0)
-        
+
         assert 0 <= recall <= 1
 
     def test_accuracy_calculation(self, trained_model_and_data: tuple) -> None:
         """Accuracy should be calculated correctly."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         accuracy = accuracy_score(y_test, predictions)
-        
+
         assert 0 <= accuracy <= 1
 
     def test_perfect_model_metrics(self, perfect_model_and_data: tuple) -> None:
         """Perfect model should have perfect metrics."""
         model, test_df = perfect_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         probabilities = model.predict_proba(x_test)[:, 1]
-        
+
         assert f1_score(y_test, predictions) == 1.0
         assert roc_auc_score(y_test, probabilities) == 1.0
         assert precision_score(y_test, predictions) == 1.0
@@ -174,13 +174,13 @@ class TestEvaluationReport:
     def test_evaluation_report_structure(self, trained_model_and_data: tuple) -> None:
         """Evaluation report should have correct structure."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         probabilities = model.predict_proba(x_test)[:, 1]
-        
+
         metrics = {
             "f1_score": float(f1_score(y_test, predictions)),
             "auc": float(roc_auc_score(y_test, probabilities)),
@@ -189,7 +189,7 @@ class TestEvaluationReport:
             "accuracy": float(accuracy_score(y_test, predictions)),
             "test_rows": int(len(test_df)),
         }
-        
+
         required_keys = ["f1_score", "auc", "precision", "recall", "accuracy", "test_rows"]
         for key in required_keys:
             assert key in metrics
@@ -199,13 +199,13 @@ class TestEvaluationReport:
     ) -> None:
         """Evaluation report should be JSON serializable."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         probabilities = model.predict_proba(x_test)[:, 1]
-        
+
         metrics = {
             "f1_score": float(f1_score(y_test, predictions)),
             "auc": float(roc_auc_score(y_test, probabilities)),
@@ -214,10 +214,10 @@ class TestEvaluationReport:
             "accuracy": float(accuracy_score(y_test, predictions)),
             "test_rows": int(len(test_df)),
         }
-        
+
         json_str = json.dumps(metrics)
         parsed = json.loads(json_str)
-        
+
         assert parsed == metrics
 
     def test_evaluation_report_saves_to_file(
@@ -225,13 +225,13 @@ class TestEvaluationReport:
     ) -> None:
         """Evaluation report should save to file correctly."""
         model, test_df = trained_model_and_data
-        
+
         x_test = test_df[FEATURE_COLUMNS]
         y_test = test_df[TARGET_COLUMN]
-        
+
         predictions = model.predict(x_test)
         probabilities = model.predict_proba(x_test)[:, 1]
-        
+
         metrics = {
             "f1_score": float(f1_score(y_test, predictions)),
             "auc": float(roc_auc_score(y_test, probabilities)),
@@ -240,16 +240,16 @@ class TestEvaluationReport:
             "accuracy": float(accuracy_score(y_test, predictions)),
             "test_rows": int(len(test_df)),
         }
-        
+
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".json", delete=False
         ) as f:
             json.dump(metrics, f, indent=2)
             temp_path = f.name
-        
+
         with open(temp_path) as f:
             loaded = json.load(f)
-        
+
         assert loaded == metrics
 
 
@@ -261,10 +261,10 @@ class TestQualityGate:
     ) -> None:
         """Quality gate should pass when F1 >= threshold."""
         model, test_df = trained_model_and_data
-        
+
         predictions = model.predict(test_df[FEATURE_COLUMNS])
         f1 = f1_score(test_df[TARGET_COLUMN], predictions)
-        
+
         threshold = 0.0
         assert f1 >= threshold
 
@@ -273,10 +273,10 @@ class TestQualityGate:
     ) -> None:
         """Quality gate should fail when F1 < threshold."""
         model, test_df = trained_model_and_data
-        
+
         predictions = model.predict(test_df[FEATURE_COLUMNS])
         f1 = f1_score(test_df[TARGET_COLUMN], predictions)
-        
+
         threshold = 1.0
         assert f1 < threshold
 
@@ -285,10 +285,10 @@ class TestQualityGate:
     ) -> None:
         """Perfect model should pass any threshold <= 1.0."""
         model, test_df = perfect_model_and_data
-        
+
         predictions = model.predict(test_df[FEATURE_COLUMNS])
         f1 = f1_score(test_df[TARGET_COLUMN], predictions)
-        
+
         for threshold in [0.5, 0.75, 0.9, 0.99, 1.0]:
             if threshold <= 1.0:
                 assert f1 >= threshold or threshold > 1.0
@@ -296,6 +296,6 @@ class TestQualityGate:
     def test_threshold_is_parameterizable(self) -> None:
         """Threshold should be configurable."""
         thresholds = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9]
-        
+
         for threshold in thresholds:
             assert 0 <= threshold <= 1

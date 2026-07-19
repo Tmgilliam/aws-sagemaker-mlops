@@ -58,7 +58,7 @@ FEATURE_INTERPRETATION = {
 class SHAPExplainer:
     """
     SHAP-based explainability for delay risk predictions.
-    
+
     Provides:
     - Global feature importance via mean |SHAP values|
     - Local explanations for individual predictions
@@ -73,7 +73,7 @@ class SHAPExplainer:
     ) -> None:
         """
         Initialize SHAP explainer.
-        
+
         Args:
             model: Trained model object.
             model_path: Path to saved model file.
@@ -85,7 +85,7 @@ class SHAPExplainer:
             self.model = joblib.load(model_path)
         else:
             self.model = None
-        
+
         self.feature_names = feature_names or list(FEATURE_LABELS.keys())
         self._explainer = None
         self._shap_values = None
@@ -93,11 +93,11 @@ class SHAPExplainer:
     def fit(self, X: Union[pd.DataFrame, np.ndarray], max_samples: int = 100) -> "SHAPExplainer":
         """
         Fit the SHAP explainer on background data.
-        
+
         Args:
             X: Background dataset for SHAP computation.
             max_samples: Maximum samples for background (performance).
-        
+
         Returns:
             Self for method chaining.
         """
@@ -105,21 +105,21 @@ class SHAPExplainer:
             import shap
         except ImportError:
             raise ImportError("SHAP not installed. Run: pip install shap")
-        
+
         if isinstance(X, pd.DataFrame):
             X_bg = X.values
             if self.feature_names is None:
                 self.feature_names = list(X.columns)
         else:
             X_bg = X
-        
+
         if len(X_bg) > max_samples:
             indices = np.random.choice(len(X_bg), max_samples, replace=False)
             X_bg = X_bg[indices]
-        
+
         self._explainer = shap.TreeExplainer(self.model, X_bg)
         logger.info("SHAP explainer fitted with %d background samples", len(X_bg))
-        
+
         return self
 
     def explain(
@@ -129,30 +129,30 @@ class SHAPExplainer:
     ) -> Union[np.ndarray, Dict[str, Any]]:
         """
         Compute SHAP values for input data.
-        
+
         Args:
             X: Input features to explain.
             return_raw: Return raw SHAP values instead of structured dict.
-        
+
         Returns:
             SHAP values or structured explanation dict.
         """
         if self._explainer is None:
             raise RuntimeError("Explainer not fitted. Call fit() first.")
-        
+
         if isinstance(X, pd.DataFrame):
             X_vals = X.values
         else:
             X_vals = X
-        
+
         shap_values = self._explainer.shap_values(X_vals)
-        
+
         if isinstance(shap_values, list):
             shap_values = shap_values[1]
-        
+
         if return_raw:
             return shap_values
-        
+
         return self._structure_explanations(X_vals, shap_values)
 
     def explain_prediction(
@@ -163,24 +163,24 @@ class SHAPExplainer:
     ) -> Dict[str, Any]:
         """
         Generate human-readable explanation for a single prediction.
-        
+
         Args:
             features: Input feature values.
             prediction: Model prediction (0 or 1).
             probability: Prediction probability.
-        
+
         Returns:
             Structured explanation with operational context.
         """
         feature_array = np.array([[features.get(f, 0) for f in self.feature_names]])
-        
+
         shap_values = self.explain(feature_array, return_raw=True)[0]
-        
+
         contributions = []
         for idx, (feat, shap_val) in enumerate(zip(self.feature_names, shap_values)):
             feat_val = feature_array[0, idx]
             direction = "increases" if shap_val > 0 else "decreases"
-            
+
             contributions.append({
                 "feature": feat,
                 "label": FEATURE_LABELS.get(feat, feat),
@@ -189,14 +189,14 @@ class SHAPExplainer:
                 "direction": direction,
                 "abs_importance": abs(float(shap_val)),
             })
-        
+
         contributions.sort(key=lambda x: x["abs_importance"], reverse=True)
-        
+
         top_contributors = contributions[:5]
         interpretation = self._interpret_prediction(
             prediction, probability, top_contributors
         )
-        
+
         return {
             "prediction": prediction,
             "probability": probability,
@@ -213,27 +213,27 @@ class SHAPExplainer:
     ) -> pd.DataFrame:
         """
         Compute global feature importance from SHAP values.
-        
+
         Args:
             X: Dataset to compute importance over.
-        
+
         Returns:
             DataFrame with feature importance rankings.
         """
         shap_values = self.explain(X, return_raw=True)
-        
+
         mean_abs_shap = np.abs(shap_values).mean(axis=0)
-        
+
         importance_df = pd.DataFrame({
             "feature": self.feature_names,
             "label": [FEATURE_LABELS.get(f, f) for f in self.feature_names],
             "mean_abs_shap": mean_abs_shap,
             "std_shap": shap_values.std(axis=0),
         })
-        
+
         importance_df = importance_df.sort_values("mean_abs_shap", ascending=False)
         importance_df["rank"] = range(1, len(importance_df) + 1)
-        
+
         return importance_df
 
     def _structure_explanations(
@@ -243,7 +243,7 @@ class SHAPExplainer:
     ) -> Dict[str, Any]:
         """Structure SHAP values into a readable format."""
         n_samples = len(X)
-        
+
         explanations = []
         for i in range(n_samples):
             exp = {
@@ -256,7 +256,7 @@ class SHAPExplainer:
                     "shap": float(shap_values[i, j]),
                 }
             explanations.append(exp)
-        
+
         return {
             "n_samples": n_samples,
             "feature_names": self.feature_names,
@@ -278,21 +278,21 @@ class SHAPExplainer:
             base = f"This order has a {probability:.0%} probability of being late."
         else:
             base = f"This order has a {1-probability:.0%} probability of being on-time."
-        
+
         reasons = []
         for contrib in top_contributors[:3]:
             feat = contrib["feature"]
             direction = contrib["direction"]
-            
+
             if feat in FEATURE_INTERPRETATION:
                 if direction == "increases" and prediction == 1:
                     reasons.append(FEATURE_INTERPRETATION[feat]["high_risk"])
                 elif direction == "decreases" and prediction == 0:
                     reasons.append(FEATURE_INTERPRETATION[feat]["low_risk"])
-        
+
         if reasons:
             base += " Key factors: " + "; ".join(reasons[:2]) + "."
-        
+
         return base
 
     def save_explanations(
@@ -313,7 +313,7 @@ class SHAPExplainer:
     ) -> None:
         """
         Generate SHAP summary plot.
-        
+
         Args:
             X: Dataset to explain.
             max_display: Maximum features to display.
@@ -324,14 +324,14 @@ class SHAPExplainer:
             import matplotlib.pyplot as plt
         except ImportError:
             raise ImportError("SHAP and matplotlib required for plotting")
-        
+
         shap_values = self.explain(X, return_raw=True)
-        
+
         if isinstance(X, pd.DataFrame):
             feature_names = list(X.columns)
         else:
             feature_names = self.feature_names
-        
+
         plt.figure(figsize=(10, 8))
         shap.summary_plot(
             shap_values,
@@ -341,7 +341,7 @@ class SHAPExplainer:
             show=False,
         )
         plt.tight_layout()
-        
+
         if output_path:
             plt.savefig(output_path, dpi=150, bbox_inches="tight")
             logger.info("Saved SHAP summary plot to %s", output_path)
@@ -352,26 +352,26 @@ class SHAPExplainer:
 def explain_prediction_cli():
     """CLI for explaining individual predictions."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Explain delay risk prediction")
     parser.add_argument("--model", required=True, help="Path to model file")
     parser.add_argument("--features", required=True, help="JSON file with features")
     parser.add_argument("--output", help="Output path for explanation")
     args = parser.parse_args()
-    
+
     with open(args.features) as f:
         features = json.load(f)
-    
+
     explainer = SHAPExplainer(model_path=args.model)
-    
+
     explanation = explainer.explain_prediction(
         features=features,
         prediction=1,
         probability=0.75,
     )
-    
+
     print(json.dumps(explanation, indent=2))
-    
+
     if args.output:
         explainer.save_explanations(explanation, args.output)
 

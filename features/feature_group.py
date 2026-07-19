@@ -46,7 +46,7 @@ EVENT_TIME_FEATURE = "event_time"
 class ERPFeatureGroup:
     """
     Manages SageMaker Feature Group for ERP delay risk features.
-    
+
     Creates and configures both online and offline stores for training-serving
     consistency. The online store provides low-latency feature lookup for
     real-time inference; the offline store provides historical features for
@@ -64,7 +64,7 @@ class ERPFeatureGroup:
     ) -> None:
         """
         Initialize Feature Group manager.
-        
+
         Args:
             feature_group_name: Name for the Feature Group.
             role_arn: SageMaker execution role ARN.
@@ -78,11 +78,11 @@ class ERPFeatureGroup:
         self.s3_uri = s3_uri
         self.enable_online_store = enable_online_store
         self.enable_offline_store = enable_offline_store
-        
+
         self._boto_session = boto3.Session(region_name=region)
         self._sm_session = Session(boto_session=self._boto_session)
         self._sm_client = self._boto_session.client("sagemaker")
-        
+
         self._feature_group = None
 
     def create_feature_group(
@@ -92,27 +92,27 @@ class ERPFeatureGroup:
     ) -> Dict[str, Any]:
         """
         Create the Feature Group in SageMaker Feature Store.
-        
+
         Args:
             description: Description for the Feature Group.
             tags: Optional tags for the Feature Group.
-        
+
         Returns:
             Feature Group creation response metadata.
         """
         logger.info("Creating Feature Group: %s", self.feature_group_name)
-        
+
         feature_definitions = [
             FeatureDefinition(feature_name=fd["name"], feature_type=fd["type"])
             for fd in ERP_FEATURE_DEFINITIONS
         ]
-        
+
         self._feature_group = FeatureGroup(
             name=self.feature_group_name,
             sagemaker_session=self._sm_session,
             feature_definitions=feature_definitions,
         )
-        
+
         create_kwargs = {
             "s3_uri": self.s3_uri,
             "record_identifier_name": RECORD_IDENTIFIER,
@@ -121,15 +121,15 @@ class ERPFeatureGroup:
             "enable_online_store": self.enable_online_store,
             "description": description,
         }
-        
+
         if not self.enable_offline_store:
             create_kwargs["disable_glue_table_creation"] = True
-        
+
         if tags:
             create_kwargs["tags"] = tags
-        
+
         response = self._feature_group.create(**create_kwargs)
-        
+
         logger.info("Feature Group created: %s", response)
         return {
             "feature_group_name": self.feature_group_name,
@@ -142,27 +142,27 @@ class ERPFeatureGroup:
     def wait_for_feature_group_creation(self, timeout: int = 600) -> str:
         """
         Wait for Feature Group to be created.
-        
+
         Args:
             timeout: Maximum seconds to wait.
-        
+
         Returns:
             Feature Group status.
         """
         import time
-        
+
         start_time = time.time()
         while time.time() - start_time < timeout:
             status = self.describe_feature_group()["FeatureGroupStatus"]
             logger.info("Feature Group status: %s", status)
-            
+
             if status == "Created":
                 return status
             elif status == "CreateFailed":
                 raise RuntimeError(f"Feature Group creation failed: {status}")
-            
+
             time.sleep(10)
-        
+
         raise TimeoutError(f"Feature Group creation timed out after {timeout}s")
 
     def describe_feature_group(self) -> Dict[str, Any]:
@@ -203,10 +203,10 @@ class ERPFeatureGroup:
     def get_feature_names(include_metadata: bool = False) -> List[str]:
         """
         Get list of feature names.
-        
+
         Args:
             include_metadata: Include record_id and event_time.
-        
+
         Returns:
             List of feature names.
         """
@@ -228,7 +228,7 @@ class ERPFeatureGroup:
 def create_feature_group_cli():
     """CLI entry point for Feature Group creation."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Create ERP Feature Group")
     parser.add_argument("--name", default="erp-delay-risk-features")
     parser.add_argument("--role", required=True, help="SageMaker execution role ARN")
@@ -237,7 +237,7 @@ def create_feature_group_cli():
     parser.add_argument("--no-online", action="store_true", help="Disable online store")
     parser.add_argument("--no-offline", action="store_true", help="Disable offline store")
     args = parser.parse_args()
-    
+
     fg = ERPFeatureGroup(
         feature_group_name=args.name,
         role_arn=args.role,
@@ -246,10 +246,10 @@ def create_feature_group_cli():
         enable_online_store=not args.no_online,
         enable_offline_store=not args.no_offline,
     )
-    
+
     result = fg.create_feature_group()
     print(json.dumps(result, indent=2))
-    
+
     print("Waiting for Feature Group creation...")
     status = fg.wait_for_feature_group_creation()
     print(f"Feature Group status: {status}")

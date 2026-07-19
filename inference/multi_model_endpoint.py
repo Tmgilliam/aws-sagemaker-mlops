@@ -24,7 +24,7 @@ PY_VERSION = "py3"
 class MultiModelEndpointManager:
     """
     Manages multi-model endpoints for ERP delay risk models.
-    
+
     Benefits:
     - Serve multiple model versions on single endpoint
     - Reduced infrastructure costs
@@ -40,7 +40,7 @@ class MultiModelEndpointManager:
     ) -> None:
         """
         Initialize multi-model endpoint manager.
-        
+
         Args:
             endpoint_name: Name for the endpoint.
             role_arn: SageMaker execution role ARN.
@@ -63,14 +63,14 @@ class MultiModelEndpointManager:
     ) -> Dict[str, Any]:
         """
         Create a multi-model endpoint.
-        
+
         Args:
             model_data_prefix: S3 prefix containing model.tar.gz files.
             instance_type: Endpoint instance type.
             initial_instance_count: Initial instance count.
             enable_data_capture: Enable data capture for monitoring.
             data_capture_s3_uri: S3 URI for captured data.
-        
+
         Returns:
             Endpoint creation metadata.
         """
@@ -81,7 +81,7 @@ class MultiModelEndpointManager:
             py_version=PY_VERSION,
             instance_type=instance_type,
         )
-        
+
         multi_model = MultiDataModel(
             name=f"{self.endpoint_name}-model",
             model_data_prefix=model_data_prefix,
@@ -89,14 +89,14 @@ class MultiModelEndpointManager:
             role=self.role_arn,
             sagemaker_session=self._sm_session,
         )
-        
+
         deploy_kwargs = {
             "initial_instance_count": initial_instance_count,
             "instance_type": instance_type,
             "endpoint_name": self.endpoint_name,
             "wait": True,
         }
-        
+
         if enable_data_capture and data_capture_s3_uri:
             from sagemaker.model_monitor import DataCaptureConfig
             deploy_kwargs["data_capture_config"] = DataCaptureConfig(
@@ -104,9 +104,9 @@ class MultiModelEndpointManager:
                 sampling_percentage=100,
                 destination_s3_uri=data_capture_s3_uri,
             )
-        
+
         predictor = multi_model.deploy(**deploy_kwargs)
-        
+
         return {
             "endpoint_name": self.endpoint_name,
             "model_data_prefix": model_data_prefix,
@@ -121,16 +121,16 @@ class MultiModelEndpointManager:
     ) -> Dict[str, Any]:
         """
         Add a model to the multi-model endpoint.
-        
+
         Args:
             model_name: Unique name for the model version.
             model_s3_uri: S3 URI of model.tar.gz file.
-        
+
         Returns:
             Model addition metadata.
         """
         logger.info("Adding model %s from %s", model_name, model_s3_uri)
-        
+
         return {
             "model_name": model_name,
             "model_s3_uri": model_s3_uri,
@@ -146,12 +146,12 @@ class MultiModelEndpointManager:
     ) -> Dict[str, Any]:
         """
         Invoke a specific model on the multi-model endpoint.
-        
+
         Args:
             target_model: Model name (e.g., "v1/model.tar.gz").
             payload: Inference request payload.
             content_type: Request content type.
-        
+
         Returns:
             Model predictions.
         """
@@ -161,21 +161,21 @@ class MultiModelEndpointManager:
             ContentType=content_type,
             Body=json.dumps(payload),
         )
-        
+
         result = json.loads(response["Body"].read())
         return result
 
     def list_models(self) -> List[str]:
         """
         List models available on the endpoint.
-        
+
         Returns:
             List of model names.
         """
         response = self._sm_client.describe_endpoint(
             EndpointName=self.endpoint_name
         )
-        
+
         return {
             "endpoint_status": response["EndpointStatus"],
             "note": "Models are dynamically loaded from S3 prefix",
@@ -191,7 +191,7 @@ class MultiModelEndpointManager:
 class ModelVersionRouter:
     """
     Routes inference requests to specific model versions.
-    
+
     Supports:
     - Version-based routing
     - Percentage-based traffic splitting
@@ -205,7 +205,7 @@ class ModelVersionRouter:
     ) -> None:
         """
         Initialize model version router.
-        
+
         Args:
             endpoint_manager: Multi-model endpoint manager.
             default_model: Default model for routing.
@@ -223,7 +223,7 @@ class ModelVersionRouter:
     ) -> None:
         """
         Set a routing rule for a model version.
-        
+
         Args:
             rule_name: Name for the rule.
             model_name: Target model name.
@@ -243,22 +243,22 @@ class ModelVersionRouter:
     ) -> str:
         """
         Determine which model to route the request to.
-        
+
         Args:
             payload: Inference request payload.
             explicit_version: Explicitly requested version.
-        
+
         Returns:
             Target model name.
         """
         import random
-        
+
         if explicit_version:
             return explicit_version
-        
+
         roll = random.random() * 100
         cumulative = 0
-        
+
         for rule_name, rule in self._routing_rules.items():
             cumulative += rule["percentage"]
             if roll <= cumulative:
@@ -267,7 +267,7 @@ class ModelVersionRouter:
                         return rule["model_name"]
                 else:
                     return rule["model_name"]
-        
+
         return self.default_model
 
     def _evaluate_condition(
@@ -282,7 +282,7 @@ class ModelVersionRouter:
 def multi_model_cli():
     """CLI for multi-model endpoint operations."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Multi-model endpoint management")
     parser.add_argument("--action", choices=["create", "invoke", "delete"], required=True)
     parser.add_argument("--endpoint-name", default="erp-delay-risk-multi-model")
@@ -292,13 +292,13 @@ def multi_model_cli():
     parser.add_argument("--payload", help="JSON payload for invocation")
     parser.add_argument("--region", default=None)
     args = parser.parse_args()
-    
+
     manager = MultiModelEndpointManager(
         endpoint_name=args.endpoint_name,
         role_arn=args.role,
         region=args.region,
     )
-    
+
     if args.action == "create":
         result = manager.create_multi_model_endpoint(
             model_data_prefix=args.model_prefix,
@@ -312,7 +312,7 @@ def multi_model_cli():
     elif args.action == "delete":
         manager.delete_endpoint()
         result = {"status": "deleted"}
-    
+
     print(json.dumps(result, indent=2))
 
 

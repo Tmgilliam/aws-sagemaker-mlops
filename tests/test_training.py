@@ -22,7 +22,7 @@ def training_data() -> pd.DataFrame:
     """Create training data with encoded categoricals."""
     np.random.seed(42)
     n_samples = 200
-    
+
     data = {
         "order_priority": np.random.randint(1, 6, n_samples),
         "order_qty": np.random.randint(10, 500, n_samples),
@@ -47,12 +47,12 @@ def imbalanced_data() -> pd.DataFrame:
     """Create imbalanced training data (5% late rate)."""
     np.random.seed(42)
     n_samples = 200
-    
+
     data = {col: np.random.uniform(0, 1, n_samples) for col in FEATURE_COLUMNS}
     data["late_flag"] = np.zeros(n_samples)
     data["late_flag"][:10] = 1
     data["order_id"] = [f"SO{i:06d}" for i in range(n_samples)]
-    
+
     return pd.DataFrame(data)
 
 
@@ -80,7 +80,7 @@ class TestModelTraining:
         """Model should train without errors."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(
             n_estimators=10,
             max_depth=5,
@@ -89,17 +89,17 @@ class TestModelTraining:
             n_jobs=-1,
         )
         model.fit(x_train, y_train)
-        
+
         assert hasattr(model, "feature_importances_")
 
     def test_model_produces_predictions(self, training_data: pd.DataFrame) -> None:
         """Trained model should produce predictions."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(n_estimators=10, max_depth=5, random_state=42)
         model.fit(x_train, y_train)
-        
+
         predictions = model.predict(x_train[:5])
         assert len(predictions) == 5
         assert all(p in [0, 1] for p in predictions)
@@ -108,10 +108,10 @@ class TestModelTraining:
         """Model should produce probability estimates."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(n_estimators=10, max_depth=5, random_state=42)
         model.fit(x_train, y_train)
-        
+
         probabilities = model.predict_proba(x_train[:5])
         assert probabilities.shape == (5, 2)
         assert all(0 <= p <= 1 for row in probabilities for p in row)
@@ -120,7 +120,7 @@ class TestModelTraining:
         """Model with class_weight='balanced' should handle imbalanced data."""
         x_train = imbalanced_data[FEATURE_COLUMNS]
         y_train = imbalanced_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(
             n_estimators=10,
             max_depth=5,
@@ -128,7 +128,7 @@ class TestModelTraining:
             class_weight="balanced",
         )
         model.fit(x_train, y_train)
-        
+
         predictions = model.predict(x_train)
         assert sum(predictions) > 0, "Model should predict some positive class"
 
@@ -140,10 +140,10 @@ class TestModelSerialization:
         """Model should save successfully with joblib."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(n_estimators=10, max_depth=5, random_state=42)
         model.fit(x_train, y_train)
-        
+
         with tempfile.NamedTemporaryFile(suffix=".joblib", delete=False) as f:
             joblib.dump(model, f.name)
             assert Path(f.name).exists()
@@ -153,15 +153,15 @@ class TestModelSerialization:
         """Model should load successfully from joblib."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(n_estimators=10, max_depth=5, random_state=42)
         model.fit(x_train, y_train)
         original_predictions = model.predict(x_train[:5])
-        
+
         with tempfile.NamedTemporaryFile(suffix=".joblib", delete=False) as f:
             joblib.dump(model, f.name)
             loaded_model = joblib.load(f.name)
-        
+
         loaded_predictions = loaded_model.predict(x_train[:5])
         np.testing.assert_array_equal(original_predictions, loaded_predictions)
 
@@ -171,15 +171,15 @@ class TestModelSerialization:
         """Loaded model should retain feature importances."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model = RandomForestClassifier(n_estimators=10, max_depth=5, random_state=42)
         model.fit(x_train, y_train)
         original_importances = model.feature_importances_
-        
+
         with tempfile.NamedTemporaryFile(suffix=".joblib", delete=False) as f:
             joblib.dump(model, f.name)
             loaded_model = joblib.load(f.name)
-        
+
         np.testing.assert_array_almost_equal(
             original_importances, loaded_model.feature_importances_
         )
@@ -192,13 +192,13 @@ class TestHyperparameters:
         """Different n_estimators should produce different models."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model_10 = RandomForestClassifier(n_estimators=10, random_state=42)
         model_10.fit(x_train, y_train)
-        
+
         model_50 = RandomForestClassifier(n_estimators=50, random_state=42)
         model_50.fit(x_train, y_train)
-        
+
         assert model_10.n_estimators == 10
         assert model_50.n_estimators == 50
 
@@ -206,16 +206,16 @@ class TestHyperparameters:
         """Different max_depth should produce different models."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model_shallow = RandomForestClassifier(max_depth=3, n_estimators=10, random_state=42)
         model_shallow.fit(x_train, y_train)
-        
+
         model_deep = RandomForestClassifier(max_depth=20, n_estimators=10, random_state=42)
         model_deep.fit(x_train, y_train)
-        
+
         shallow_depth = max(tree.tree_.max_depth for tree in model_shallow.estimators_)
         deep_depth = max(tree.tree_.max_depth for tree in model_deep.estimators_)
-        
+
         assert shallow_depth <= 3
         assert deep_depth > shallow_depth
 
@@ -223,13 +223,13 @@ class TestHyperparameters:
         """Same random_state should produce identical models."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]
-        
+
         model_1 = RandomForestClassifier(n_estimators=10, random_state=42)
         model_1.fit(x_train, y_train)
         pred_1 = model_1.predict(x_train)
-        
+
         model_2 = RandomForestClassifier(n_estimators=10, random_state=42)
         model_2.fit(x_train, y_train)
         pred_2 = model_2.predict(x_train)
-        
+
         np.testing.assert_array_equal(pred_1, pred_2)

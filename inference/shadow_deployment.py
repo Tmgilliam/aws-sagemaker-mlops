@@ -20,12 +20,12 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ShadowDeploymentConfig:
     """Configuration for shadow deployment."""
-    
+
     production_endpoint: str
     shadow_endpoint: str
     capture_percentage: float = 100.0
     comparison_metrics: List[str] = None
-    
+
     def __post_init__(self):
         if self.comparison_metrics is None:
             self.comparison_metrics = ["prediction", "probability", "latency_ms"]
@@ -34,7 +34,7 @@ class ShadowDeploymentConfig:
 class ShadowDeploymentManager:
     """
     Manages shadow deployments for delay risk models.
-    
+
     Shadow deployment pattern:
     1. Production endpoint serves live traffic
     2. Shadow endpoint receives copy of traffic
@@ -49,7 +49,7 @@ class ShadowDeploymentManager:
     ) -> None:
         """
         Initialize shadow deployment manager.
-        
+
         Args:
             config: Shadow deployment configuration.
             region: AWS region.
@@ -58,7 +58,7 @@ class ShadowDeploymentManager:
         self._boto_session = boto3.Session(region_name=region)
         self._runtime_client = self._boto_session.client("sagemaker-runtime")
         self._s3_client = self._boto_session.client("s3")
-        
+
         self._comparison_results = []
 
     def invoke_with_shadow(
@@ -69,17 +69,17 @@ class ShadowDeploymentManager:
     ) -> Dict[str, Any]:
         """
         Invoke production endpoint with shadow mirroring.
-        
+
         Args:
             payload: Inference request payload.
             content_type: Request content type.
             log_comparison: Log comparison between endpoints.
-        
+
         Returns:
             Production prediction (shadow is logged only).
         """
         import time
-        
+
         production_start = time.time()
         production_response = self._runtime_client.invoke_endpoint(
             EndpointName=self.config.production_endpoint,
@@ -88,7 +88,7 @@ class ShadowDeploymentManager:
         )
         production_latency = (time.time() - production_start) * 1000
         production_result = json.loads(production_response["Body"].read())
-        
+
         if self._should_mirror():
             try:
                 shadow_start = time.time()
@@ -99,7 +99,7 @@ class ShadowDeploymentManager:
                 )
                 shadow_latency = (time.time() - shadow_start) * 1000
                 shadow_result = json.loads(shadow_response["Body"].read())
-                
+
                 if log_comparison:
                     self._log_comparison(
                         payload=payload,
@@ -110,7 +110,7 @@ class ShadowDeploymentManager:
                     )
             except Exception as e:
                 logger.error("Shadow invocation failed: %s", e)
-        
+
         return production_result
 
     def _should_mirror(self) -> bool:
@@ -142,7 +142,7 @@ class ShadowDeploymentManager:
                 production_result, shadow_result
             ),
         }
-        
+
         self._comparison_results.append(comparison)
         logger.info(
             "Shadow comparison: match=%s, prod_latency=%.1fms, shadow_latency=%.1fms",
@@ -160,31 +160,31 @@ class ShadowDeploymentManager:
         if isinstance(production, list) and isinstance(shadow, list):
             if len(production) != len(shadow):
                 return False
-            
+
             for prod_item, shadow_item in zip(production, shadow):
                 if isinstance(prod_item, dict) and isinstance(shadow_item, dict):
                     if prod_item.get("late_flag_pred") != shadow_item.get("late_flag_pred"):
                         return False
             return True
-        
+
         return production == shadow
 
     def get_comparison_summary(self) -> Dict[str, Any]:
         """
         Get summary of shadow comparison results.
-        
+
         Returns:
             Comparison statistics.
         """
         if not self._comparison_results:
             return {"total_comparisons": 0, "message": "No comparisons logged"}
-        
+
         total = len(self._comparison_results)
         matches = sum(1 for c in self._comparison_results if c["predictions_match"])
-        
+
         prod_latencies = [c["production"]["latency_ms"] for c in self._comparison_results]
         shadow_latencies = [c["shadow"]["latency_ms"] for c in self._comparison_results]
-        
+
         return {
             "total_comparisons": total,
             "prediction_match_rate": matches / total,
@@ -204,7 +204,7 @@ class ShadowDeploymentManager:
     def analyze_mismatches(self) -> List[Dict[str, Any]]:
         """
         Analyze prediction mismatches between production and shadow.
-        
+
         Returns:
             List of mismatch details.
         """
@@ -212,7 +212,7 @@ class ShadowDeploymentManager:
             c for c in self._comparison_results
             if not c["predictions_match"]
         ]
-        
+
         analysis = []
         for mismatch in mismatches:
             analysis.append({
@@ -224,7 +224,7 @@ class ShadowDeploymentManager:
                     if k in ["order_id", "order_priority", "historical_lead_time_days"]
                 },
             })
-        
+
         return analysis
 
     def export_comparisons(
@@ -234,17 +234,17 @@ class ShadowDeploymentManager:
     ) -> str:
         """
         Export comparison results to S3.
-        
+
         Args:
             s3_bucket: S3 bucket name.
             s3_prefix: S3 key prefix.
-        
+
         Returns:
             S3 URI of exported data.
         """
         timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
         s3_key = f"{s3_prefix}/shadow_comparisons_{timestamp}.json"
-        
+
         export_data = {
             "export_timestamp": datetime.utcnow().isoformat(),
             "config": {
@@ -255,14 +255,14 @@ class ShadowDeploymentManager:
             "summary": self.get_comparison_summary(),
             "comparisons": self._comparison_results,
         }
-        
+
         self._s3_client.put_object(
             Bucket=s3_bucket,
             Key=s3_key,
             Body=json.dumps(export_data, indent=2, default=str),
             ContentType="application/json",
         )
-        
+
         s3_uri = f"s3://{s3_bucket}/{s3_key}"
         logger.info("Exported comparisons to %s", s3_uri)
         return s3_uri
@@ -270,21 +270,21 @@ class ShadowDeploymentManager:
     def validate_shadow_ready(self) -> Dict[str, Any]:
         """
         Validate shadow endpoint is ready for promotion.
-        
+
         Returns:
             Validation result with recommendation.
         """
         summary = self.get_comparison_summary()
-        
+
         if summary["total_comparisons"] == 0:
             return {
                 "ready": False,
                 "reason": "No comparison data available",
                 "recommendation": "Run shadow traffic before evaluation",
             }
-        
+
         match_rate = summary["prediction_match_rate"]
-        
+
         if match_rate >= 0.99:
             return {
                 "ready": True,
@@ -311,7 +311,7 @@ class ShadowDeploymentManager:
 def shadow_deployment_cli():
     """CLI for shadow deployment operations."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Shadow deployment management")
     parser.add_argument("--production-endpoint", required=True)
     parser.add_argument("--shadow-endpoint", required=True)
@@ -319,15 +319,15 @@ def shadow_deployment_cli():
     parser.add_argument("--test-payload", help="JSON payload for testing")
     parser.add_argument("--region", default=None)
     args = parser.parse_args()
-    
+
     config = ShadowDeploymentConfig(
         production_endpoint=args.production_endpoint,
         shadow_endpoint=args.shadow_endpoint,
         capture_percentage=args.capture_pct,
     )
-    
+
     manager = ShadowDeploymentManager(config, region=args.region)
-    
+
     if args.test_payload:
         payload = json.loads(args.test_payload)
         result = manager.invoke_with_shadow(payload)

@@ -26,7 +26,7 @@ PROJECT_NAME = os.environ.get("PROJECT_NAME", "erp-delay-risk")
 class AlertHandler:
     """
     Handles MLOps alerts from various AWS services.
-    
+
     Processes events from:
     - SageMaker Model Monitor (data quality violations)
     - SageMaker Pipelines (execution failures)
@@ -42,19 +42,19 @@ class AlertHandler:
     def handle_event(self, event: Dict[str, Any]) -> Dict[str, Any]:
         """
         Route event to appropriate handler based on source.
-        
+
         Args:
             event: EventBridge event payload.
-        
+
         Returns:
             Handler response.
         """
         source = event.get("source", "")
         detail_type = event.get("detail-type", "")
         detail = event.get("detail", {})
-        
+
         logger.info("Handling event: source=%s, detail_type=%s", source, detail_type)
-        
+
         if "Model Monitor" in detail_type:
             return self._handle_model_monitor_event(detail)
         elif "Pipeline" in detail_type:
@@ -71,20 +71,20 @@ class AlertHandler:
         """Handle Model Monitor execution completion events."""
         status = detail.get("MonitoringExecutionStatus", "")
         schedule_name = detail.get("MonitoringScheduleName", "")
-        
+
         if status == "CompletedWithViolations":
             violations = self._get_monitor_violations(detail)
-            
+
             alert = self._build_monitor_alert(
                 schedule_name=schedule_name,
                 status=status,
                 violations=violations,
             )
-            
+
             self._send_alert(alert)
-            
+
             return {"status": "alert_sent", "violations_count": len(violations)}
-        
+
         elif status == "Failed":
             alert = {
                 "title": "Model Monitor Execution Failed",
@@ -97,10 +97,10 @@ class AlertHandler:
                 },
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_alert(alert)
             return {"status": "alert_sent", "failure": True}
-        
+
         return {"status": "ok", "monitor_status": status}
 
     def _handle_pipeline_event(self, detail: Dict[str, Any]) -> Dict[str, Any]:
@@ -108,10 +108,10 @@ class AlertHandler:
         status = detail.get("currentPipelineExecutionStatus", "")
         pipeline_name = detail.get("pipelineName", "")
         execution_arn = detail.get("pipelineExecutionArn", "")
-        
+
         if status == "Failed":
             failure_reason = self._get_pipeline_failure_reason(execution_arn)
-            
+
             alert = {
                 "title": "Pipeline Execution Failed",
                 "severity": "HIGH",
@@ -125,13 +125,13 @@ class AlertHandler:
                 "action_required": "Review pipeline logs and fix the failing step",
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_alert(alert)
             return {"status": "alert_sent", "failure": True}
-        
+
         elif status == "Succeeded":
             metrics = self._get_pipeline_metrics(execution_arn)
-            
+
             notification = {
                 "title": "Pipeline Execution Succeeded",
                 "severity": "INFO",
@@ -143,10 +143,10 @@ class AlertHandler:
                 },
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_notification(notification)
             return {"status": "notification_sent", "metrics": metrics}
-        
+
         return {"status": "ok", "pipeline_status": status}
 
     def _handle_model_approval_event(self, detail: Dict[str, Any]) -> Dict[str, Any]:
@@ -154,7 +154,7 @@ class AlertHandler:
         approval_status = detail.get("ModelApprovalStatus", "")
         model_package_arn = detail.get("ModelPackageArn", "")
         model_package_group = detail.get("ModelPackageGroupName", "")
-        
+
         if approval_status == "Approved":
             notification = {
                 "title": "Model Approved for Deployment",
@@ -168,10 +168,10 @@ class AlertHandler:
                 "next_steps": "Model is ready for deployment to endpoint",
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_notification(notification)
             return {"status": "notification_sent", "approved": True}
-        
+
         elif approval_status == "Rejected":
             alert = {
                 "title": "Model Rejected",
@@ -185,10 +185,10 @@ class AlertHandler:
                 "action_required": "Review model metrics and retrain if necessary",
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_alert(alert)
             return {"status": "alert_sent", "rejected": True}
-        
+
         return {"status": "ok", "approval_status": approval_status}
 
     def _handle_cloudwatch_alarm(self, detail: Dict[str, Any]) -> Dict[str, Any]:
@@ -197,7 +197,7 @@ class AlertHandler:
         state = detail.get("state", {})
         new_state = state.get("value", "")
         reason = state.get("reason", "")
-        
+
         if new_state == "ALARM":
             alert = {
                 "title": f"CloudWatch Alarm: {alarm_name}",
@@ -210,10 +210,10 @@ class AlertHandler:
                 },
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_alert(alert)
             return {"status": "alert_sent", "alarm_state": new_state}
-        
+
         elif new_state == "OK":
             notification = {
                 "title": f"CloudWatch Alarm Resolved: {alarm_name}",
@@ -226,10 +226,10 @@ class AlertHandler:
                 },
                 "timestamp": datetime.utcnow().isoformat(),
             }
-            
+
             self._send_notification(notification)
             return {"status": "notification_sent", "alarm_state": new_state}
-        
+
         return {"status": "ok", "alarm_state": new_state}
 
     def _get_monitor_violations(self, detail: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -239,18 +239,18 @@ class AlertHandler:
             .get("S3Output", {})
             .get("S3Uri", "")
         )
-        
+
         if not output_s3_uri:
             return []
-        
+
         try:
             bucket, key_prefix = self._parse_s3_uri(output_s3_uri)
-            
+
             response = self._s3_client.list_objects_v2(
                 Bucket=bucket,
                 Prefix=key_prefix,
             )
-            
+
             for obj in response.get("Contents", []):
                 if "constraint_violations" in obj["Key"]:
                     violation_obj = self._s3_client.get_object(
@@ -259,10 +259,10 @@ class AlertHandler:
                     )
                     violations = json.loads(violation_obj["Body"].read())
                     return violations.get("violations", [])
-            
+
         except Exception as e:
             logger.error("Failed to retrieve violations: %s", e)
-        
+
         return []
 
     def _build_monitor_alert(
@@ -272,19 +272,19 @@ class AlertHandler:
         violations: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
         """Build a structured alert for Model Monitor violations."""
-        
+
         violation_summary = []
         for v in violations[:5]:
             feature = v.get("feature_name", "unknown")
             constraint = v.get("constraint_check_type", "unknown")
             description = v.get("description", "")
-            
+
             violation_summary.append({
                 "feature": feature,
                 "constraint": constraint,
                 "description": description[:200],
             })
-        
+
         return {
             "title": "Data Quality Violations Detected",
             "severity": "HIGH",
@@ -343,7 +343,7 @@ class AlertHandler:
         """Parse S3 URI into bucket and key."""
         if not s3_uri.startswith("s3://"):
             raise ValueError(f"Invalid S3 URI: {s3_uri}")
-        
+
         path = s3_uri[5:]
         bucket, _, key = path.partition("/")
         return bucket, key
@@ -352,9 +352,9 @@ class AlertHandler:
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """Lambda handler entry point."""
     logger.info("Received event: %s", json.dumps(event))
-    
+
     alert_handler = AlertHandler()
-    
+
     try:
         result = alert_handler.handle_event(event)
         logger.info("Handler result: %s", result)
@@ -373,6 +373,6 @@ if __name__ == "__main__":
             "MonitoringExecutionStatus": "CompletedWithViolations",
         },
     }
-    
+
     result = handler(test_event, None)
     print(json.dumps(result, indent=2))

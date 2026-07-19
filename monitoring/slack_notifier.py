@@ -42,7 +42,7 @@ SEVERITY_EMOJIS = {
 class SlackNotifier:
     """
     Sends formatted notifications to Slack.
-    
+
     Supports:
     - Model Monitor violation alerts
     - Pipeline execution notifications
@@ -57,7 +57,7 @@ class SlackNotifier:
     ) -> None:
         """
         Initialize Slack notifier.
-        
+
         Args:
             webhook_url: Slack webhook URL (or retrieve from Secrets Manager).
             channel: Override channel for messages.
@@ -69,7 +69,7 @@ class SlackNotifier:
         """Retrieve webhook URL from environment or Secrets Manager."""
         if SLACK_WEBHOOK_URL:
             return SLACK_WEBHOOK_URL
-        
+
         if SLACK_WEBHOOK_SECRET_NAME:
             try:
                 secrets = boto3.client("secretsmanager")
@@ -80,23 +80,23 @@ class SlackNotifier:
                 return secret.get("webhook_url", "")
             except Exception as e:
                 logger.error("Failed to retrieve Slack webhook: %s", e)
-        
+
         return ""
 
     def send_alert(self, alert: Dict[str, Any]) -> bool:
         """
         Send an alert to Slack.
-        
+
         Args:
             alert: Alert dictionary with title, severity, details, etc.
-        
+
         Returns:
             True if sent successfully.
         """
         if not self._webhook_url:
             logger.warning("No Slack webhook configured")
             return False
-        
+
         message = self._build_alert_message(alert)
         return self._send_message(message)
 
@@ -108,12 +108,12 @@ class SlackNotifier:
     ) -> bool:
         """
         Send a formatted Model Monitor violation alert.
-        
+
         Args:
             schedule_name: Name of the monitoring schedule.
             violations: List of violation details.
             operational_impact: Business impact description.
-        
+
         Returns:
             True if sent successfully.
         """
@@ -149,12 +149,12 @@ class SlackNotifier:
             },
             {"type": "divider"},
         ]
-        
+
         for i, violation in enumerate(violations[:5]):
             feature = violation.get("feature_name", "unknown")
             constraint = violation.get("constraint_check_type", "")
             description = violation.get("description", "")[:150]
-            
+
             blocks.append({
                 "type": "section",
                 "text": {
@@ -162,7 +162,7 @@ class SlackNotifier:
                     "text": f"*{feature}*\n_{constraint}_\n{description}",
                 },
             })
-        
+
         if len(violations) > 5:
             blocks.append({
                 "type": "context",
@@ -171,7 +171,7 @@ class SlackNotifier:
                     "text": f"_...and {len(violations) - 5} more violations_",
                 }],
             })
-        
+
         blocks.extend([
             {"type": "divider"},
             {
@@ -189,14 +189,14 @@ class SlackNotifier:
                 },
             },
         ])
-        
+
         message = {
             "blocks": blocks,
             "attachments": [{
                 "color": SEVERITY_COLORS["HIGH"],
             }],
         }
-        
+
         return self._send_message(message)
 
     def send_pipeline_notification(
@@ -209,14 +209,14 @@ class SlackNotifier:
     ) -> bool:
         """
         Send pipeline execution notification.
-        
+
         Args:
             pipeline_name: Name of the pipeline.
             status: Execution status (Succeeded, Failed, etc.).
             execution_arn: Pipeline execution ARN.
             metrics: Optional evaluation metrics for successful runs.
             failure_reason: Reason for failure if applicable.
-        
+
         Returns:
             True if sent successfully.
         """
@@ -232,7 +232,7 @@ class SlackNotifier:
             emoji = ":hourglass:"
             color = SEVERITY_COLORS["MEDIUM"]
             title = f"Pipeline Status: {status}"
-        
+
         blocks = [
             {
                 "type": "header",
@@ -252,7 +252,7 @@ class SlackNotifier:
                 ],
             },
         ]
-        
+
         if metrics and status == "Succeeded":
             metrics_text = "\n".join([
                 f"• {k}: {v:.4f}" if isinstance(v, float) else f"• {k}: {v}"
@@ -265,7 +265,7 @@ class SlackNotifier:
                     "text": f"*Evaluation Metrics:*\n```{metrics_text}```",
                 },
             })
-        
+
         if failure_reason and status == "Failed":
             blocks.append({
                 "type": "section",
@@ -274,12 +274,12 @@ class SlackNotifier:
                     "text": f"*Failure Reason:*\n```{failure_reason[:500]}```",
                 },
             })
-        
+
         message = {
             "blocks": blocks,
             "attachments": [{"color": color}],
         }
-        
+
         return self._send_message(message)
 
     def send_endpoint_alert(
@@ -290,12 +290,12 @@ class SlackNotifier:
     ) -> bool:
         """
         Send endpoint health alert.
-        
+
         Args:
             endpoint_name: Name of the endpoint.
             alert_type: Type of alert (latency, errors, etc.).
             details: Alert details.
-        
+
         Returns:
             True if sent successfully.
         """
@@ -325,12 +325,12 @@ class SlackNotifier:
                 },
             },
         ]
-        
+
         message = {
             "blocks": blocks,
             "attachments": [{"color": SEVERITY_COLORS["CRITICAL"]}],
         }
-        
+
         return self._send_message(message)
 
     def _build_alert_message(self, alert: Dict[str, Any]) -> Dict[str, Any]:
@@ -338,7 +338,7 @@ class SlackNotifier:
         severity = alert.get("severity", "INFO")
         emoji = SEVERITY_EMOJIS.get(severity, ":information_source:")
         color = SEVERITY_COLORS.get(severity, "#17a2b8")
-        
+
         blocks = [
             {
                 "type": "header",
@@ -356,7 +356,7 @@ class SlackNotifier:
                 ],
             },
         ]
-        
+
         details = alert.get("details", {})
         if details:
             details_text = json.dumps(details, indent=2, default=str)
@@ -367,7 +367,7 @@ class SlackNotifier:
                     "text": f"*Details:*\n```{details_text[:2000]}```",
                 },
             })
-        
+
         if alert.get("action_required"):
             blocks.append({
                 "type": "section",
@@ -376,7 +376,7 @@ class SlackNotifier:
                     "text": f"*Action Required:*\n{alert['action_required']}",
                 },
             })
-        
+
         return {
             "blocks": blocks,
             "attachments": [{"color": color}],
@@ -387,10 +387,10 @@ class SlackNotifier:
         if not self._webhook_url:
             logger.warning("No Slack webhook URL configured")
             return False
-        
+
         if self._channel:
             message["channel"] = self._channel
-        
+
         try:
             data = json.dumps(message).encode("utf-8")
             req = request.Request(
@@ -398,7 +398,7 @@ class SlackNotifier:
                 data=data,
                 headers={"Content-Type": "application/json"},
             )
-            
+
             with request.urlopen(req, timeout=10) as response:
                 if response.status == 200:
                     logger.info("Slack message sent successfully")
@@ -406,7 +406,7 @@ class SlackNotifier:
                 else:
                     logger.error("Slack API error: %s", response.status)
                     return False
-                    
+
         except error.URLError as e:
             logger.error("Failed to send Slack message: %s", e)
             return False
@@ -415,15 +415,15 @@ class SlackNotifier:
 def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     Lambda handler for Slack notifications.
-    
+
     Processes SNS messages and forwards to Slack.
     """
     notifier = SlackNotifier()
-    
+
     for record in event.get("Records", []):
         if record.get("EventSource") == "aws:sns":
             message = record.get("Sns", {}).get("Message", "{}")
-            
+
             try:
                 alert = json.loads(message)
                 notifier.send_alert(alert)
@@ -433,13 +433,13 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                     "severity": "INFO",
                     "details": {"message": message},
                 })
-    
+
     return {"statusCode": 200}
 
 
 if __name__ == "__main__":
     notifier = SlackNotifier(webhook_url="https://hooks.slack.com/services/YOUR/WEBHOOK/URL")
-    
+
     notifier.send_model_monitor_alert(
         schedule_name="erp-delay-risk-data-quality",
         violations=[

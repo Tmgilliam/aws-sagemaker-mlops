@@ -51,7 +51,7 @@ resource "aws_cloudwatch_metric_alarm" "endpoint_latency" {
   metric_name         = "ModelLatency"
   namespace           = "AWS/SageMaker"
   period              = 300
-  statistic           = "p99"
+  extended_statistic  = "p99"
   threshold           = 500000 # 500ms in microseconds
   alarm_description   = "Endpoint latency P99 exceeded 500ms"
   alarm_actions       = [aws_sns_topic.alerts[0].arn]

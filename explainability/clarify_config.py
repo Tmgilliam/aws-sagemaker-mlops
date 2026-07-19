@@ -2,7 +2,7 @@
 
 Configures Clarify processing jobs for:
 - Pre-training bias analysis
-- Post-training bias analysis  
+- Post-training bias analysis
 - SHAP-based feature attributions
 """
 
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 class ClarifyConfiguration:
     """
     SageMaker Clarify configuration for ERP delay risk model.
-    
+
     Provides configurations for:
     - Bias detection in training data and model predictions
     - SHAP-based model explanations
@@ -46,7 +46,7 @@ class ClarifyConfiguration:
     ) -> None:
         """
         Initialize Clarify configuration.
-        
+
         Args:
             role_arn: SageMaker execution role ARN.
             s3_data_input_path: S3 path to input data CSV.
@@ -60,7 +60,7 @@ class ClarifyConfiguration:
         self.s3_output_path = s3_output_path
         self.model_name = model_name
         self.endpoint_name = endpoint_name
-        
+
         self._boto_session = boto3.Session(region_name=region)
         self._sm_session = Session(boto_session=self._boto_session)
 
@@ -72,12 +72,12 @@ class ClarifyConfiguration:
     ) -> DataConfig:
         """
         Create DataConfig for Clarify processing.
-        
+
         Args:
             label_column: Name of the target/label column.
             headers: Column headers (inferred if None).
             dataset_type: Input data format.
-        
+
         Returns:
             Configured DataConfig object.
         """
@@ -97,17 +97,17 @@ class ClarifyConfiguration:
     ) -> BiasConfig:
         """
         Create BiasConfig for fairness analysis.
-        
+
         For ERP delay risk, we can analyze bias across:
         - Plants (geographic/facility bias)
         - Customer segments
         - Order priority levels
-        
+
         Args:
             facet_name: Column to analyze for bias.
             facet_values_or_threshold: Specific values to compare.
             label_values_or_threshold: Positive label values.
-        
+
         Returns:
             Configured BiasConfig object.
         """
@@ -126,13 +126,13 @@ class ClarifyConfiguration:
     ) -> ModelConfig:
         """
         Create ModelConfig for model inference.
-        
+
         Args:
             instance_type: Instance type for Clarify processing.
             instance_count: Number of instances.
             accept_type: Model output format.
             content_type: Model input format.
-        
+
         Returns:
             Configured ModelConfig object.
         """
@@ -166,14 +166,14 @@ class ClarifyConfiguration:
     ) -> SHAPConfig:
         """
         Create SHAPConfig for feature attribution.
-        
+
         Args:
             baseline: Baseline dataset for SHAP (auto-computed if None).
             num_samples: Number of samples for SHAP computation.
             agg_method: Aggregation method (mean_abs, median, mean_sq).
             use_logit: Use logit scale for probabilities.
             save_local_shap_values: Save per-sample SHAP values.
-        
+
         Returns:
             Configured SHAPConfig object.
         """
@@ -192,11 +192,11 @@ class ClarifyConfiguration:
     ) -> ModelPredictedLabelConfig:
         """
         Create config for interpreting model predictions.
-        
+
         Args:
             probability_threshold: Threshold for binary classification.
             label_headers: Headers in model output.
-        
+
         Returns:
             Configured ModelPredictedLabelConfig object.
         """
@@ -212,11 +212,11 @@ class ClarifyConfiguration:
     ) -> Dict[str, Any]:
         """
         Get complete Clarify configuration as a dictionary.
-        
+
         Args:
             facet_name: Column for bias analysis.
             include_shap: Include SHAP configuration.
-        
+
         Returns:
             Dictionary with all configuration objects.
         """
@@ -226,10 +226,10 @@ class ClarifyConfiguration:
             "model_config": self.get_model_config() if self.model_name or self.endpoint_name else None,
             "predicted_label_config": self.get_predicted_label_config(),
         }
-        
+
         if include_shap:
             config["shap_config"] = self.get_shap_config()
-        
+
         return config
 
     def run_bias_analysis(
@@ -242,33 +242,33 @@ class ClarifyConfiguration:
     ) -> Dict[str, Any]:
         """
         Run Clarify bias analysis job.
-        
+
         Args:
             facet_name: Column to analyze for bias.
             pre_training: Include pre-training bias metrics.
             post_training: Include post-training bias metrics.
             instance_type: Processing instance type.
             wait: Wait for job completion.
-        
+
         Returns:
             Job metadata and results location.
         """
         from sagemaker.clarify import SageMakerClarifyProcessor
-        
+
         clarify_processor = SageMakerClarifyProcessor(
             role=self.role_arn,
             instance_count=1,
             instance_type=instance_type,
             sagemaker_session=self._sm_session,
         )
-        
+
         data_config = self.get_data_config()
         bias_config = self.get_bias_config(facet_name=facet_name)
-        
+
         if post_training and (self.model_name or self.endpoint_name):
             model_config = self.get_model_config()
             predicted_label_config = self.get_predicted_label_config()
-            
+
             clarify_processor.run_bias(
                 data_config=data_config,
                 bias_config=bias_config,
@@ -284,7 +284,7 @@ class ClarifyConfiguration:
                 data_bias_config=bias_config,
                 wait=wait,
             )
-        
+
         return {
             "output_path": self.s3_output_path,
             "facet_analyzed": facet_name,
@@ -299,37 +299,37 @@ class ClarifyConfiguration:
     ) -> Dict[str, Any]:
         """
         Run Clarify SHAP explainability job.
-        
+
         Args:
             instance_type: Processing instance type.
             wait: Wait for job completion.
-        
+
         Returns:
             Job metadata and results location.
         """
         from sagemaker.clarify import SageMakerClarifyProcessor
-        
+
         if not (self.model_name or self.endpoint_name):
             raise ValueError("Model name or endpoint required for explainability")
-        
+
         clarify_processor = SageMakerClarifyProcessor(
             role=self.role_arn,
             instance_count=1,
             instance_type=instance_type,
             sagemaker_session=self._sm_session,
         )
-        
+
         data_config = self.get_data_config()
         model_config = self.get_model_config()
         shap_config = self.get_shap_config()
-        
+
         clarify_processor.run_explainability(
             data_config=data_config,
             model_config=model_config,
             explainability_config=shap_config,
             wait=wait,
         )
-        
+
         return {
             "output_path": self.s3_output_path,
             "shap_baseline": "auto",
@@ -339,7 +339,7 @@ class ClarifyConfiguration:
 def create_clarify_config_cli():
     """CLI for creating Clarify configuration."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Configure SageMaker Clarify")
     parser.add_argument("--role", required=True, help="SageMaker role ARN")
     parser.add_argument("--input-path", required=True, help="S3 input data path")
@@ -349,7 +349,7 @@ def create_clarify_config_cli():
     parser.add_argument("--facet", default="plant", help="Facet column for bias")
     parser.add_argument("--output-file", help="Output config JSON file")
     args = parser.parse_args()
-    
+
     # Create configuration (can be extended for full API usage)
     _ = ClarifyConfiguration(
         role_arn=args.role,
@@ -358,7 +358,7 @@ def create_clarify_config_cli():
         model_name=args.model_name,
         endpoint_name=args.endpoint_name,
     )
-    
+
     config_dict = {
         "data_config": {
             "s3_data_input_path": args.input_path,
@@ -374,7 +374,7 @@ def create_clarify_config_cli():
             "agg_method": "mean_abs",
         },
     }
-    
+
     if args.output_file:
         with open(args.output_file, "w") as f:
             json.dump(config_dict, f, indent=2)
