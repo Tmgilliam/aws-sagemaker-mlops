@@ -189,16 +189,14 @@ class DataQualityMonitor:
 
         execution = summaries[0]
         if execution.get("MonitoringExecutionStatus") != "Completed":
-            return [{
-                "status": execution.get("MonitoringExecutionStatus"),
-                "message": "Latest monitoring run did not complete successfully.",
-            }]
+            return [
+                {
+                    "status": execution.get("MonitoringExecutionStatus"),
+                    "message": "Latest monitoring run did not complete successfully.",
+                }
+            ]
 
-        report_uri = (
-            execution.get("MonitoringOutput", {})
-            .get("S3Output", {})
-            .get("S3Uri")
-        )
+        report_uri = execution.get("MonitoringOutput", {}).get("S3Output", {}).get("S3Uri")
         if not report_uri:
             return []
 
@@ -255,13 +253,15 @@ class DataQualityMonitor:
             observed = violation.get("description", violation.get("violation", ""))
 
             implication = self._operational_implication(feature)
-            lines.extend([
-                f"Feature: {label} ({feature})",
-                f"  Check: {constraint}",
-                f"  Detail: {observed}",
-                f"  Operational implication: {implication}",
-                "",
-            ])
+            lines.extend(
+                [
+                    f"Feature: {label} ({feature})",
+                    f"  Check: {constraint}",
+                    f"  Detail: {observed}",
+                    f"  Operational implication: {implication}",
+                    "",
+                ]
+            )
 
         lines.append(
             "Recommended action: Review recent ERP extracts for supplier or lead-time "

@@ -25,22 +25,24 @@ from pipeline.preprocessing import (
 @pytest.fixture
 def sample_data() -> pd.DataFrame:
     """Create minimal valid ERP data for testing."""
-    return pd.DataFrame({
-        "order_id": ["SO001", "SO002", "SO003", "SO004", "SO005"],
-        "order_priority": [1, 2, 3, 2, 1],
-        "order_qty": [100, 50, 200, 75, 150],
-        "current_available_qty": [80, 60, 100, 50, 200],
-        "historical_lead_time_days": [10.5, 15.0, 8.0, 20.0, 12.0],
-        "supplier_reliability_score": [0.85, 0.70, 0.95, 0.60, 0.80],
-        "num_open_orders_customer": [3, 8, 1, 12, 5],
-        "past_due_invoices_flag": [0, 1, 0, 1, 0],
-        "weekday_ordered": [0, 1, 2, 3, 4],
-        "month_ordered": [1, 2, 3, 4, 5],
-        "customer_id": ["CUST001", "CUST002", "CUST001", "CUST003", "CUST002"],
-        "item_id": ["ITEM001", "ITEM002", "ITEM003", "ITEM001", "ITEM002"],
-        "plant": ["P001", "P002", "P001", "P003", "P002"],
-        "late_flag": [0, 1, 0, 1, 0],
-    })
+    return pd.DataFrame(
+        {
+            "order_id": ["SO001", "SO002", "SO003", "SO004", "SO005"],
+            "order_priority": [1, 2, 3, 2, 1],
+            "order_qty": [100, 50, 200, 75, 150],
+            "current_available_qty": [80, 60, 100, 50, 200],
+            "historical_lead_time_days": [10.5, 15.0, 8.0, 20.0, 12.0],
+            "supplier_reliability_score": [0.85, 0.70, 0.95, 0.60, 0.80],
+            "num_open_orders_customer": [3, 8, 1, 12, 5],
+            "past_due_invoices_flag": [0, 1, 0, 1, 0],
+            "weekday_ordered": [0, 1, 2, 3, 4],
+            "month_ordered": [1, 2, 3, 4, 5],
+            "customer_id": ["CUST001", "CUST002", "CUST001", "CUST003", "CUST002"],
+            "item_id": ["ITEM001", "ITEM002", "ITEM003", "ITEM001", "ITEM002"],
+            "plant": ["P001", "P002", "P001", "P003", "P002"],
+            "late_flag": [0, 1, 0, 1, 0],
+        }
+    )
 
 
 @pytest.fixture
@@ -99,9 +101,7 @@ class TestCategoricalEncoding:
 
         for col in FEATURE_COLUMNS:
             if col not in CATEGORICAL_COLUMNS:
-                pd.testing.assert_series_equal(
-                    sample_data[col], encoded[col], check_names=True
-                )
+                pd.testing.assert_series_equal(sample_data[col], encoded[col], check_names=True)
 
     def test_encoding_preserves_row_count(self, sample_data: pd.DataFrame) -> None:
         """Row count should be preserved after encoding."""

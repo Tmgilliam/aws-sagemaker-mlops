@@ -57,9 +57,7 @@ class FeatureIngestion:
             name=feature_group_name,
             sagemaker_session=self._sm_session,
         )
-        self._featurestore_runtime = self._boto_session.client(
-            "sagemaker-featurestore-runtime"
-        )
+        self._featurestore_runtime = self._boto_session.client("sagemaker-featurestore-runtime")
 
     def ingest_dataframe(
         self,
@@ -143,8 +141,7 @@ class FeatureIngestion:
         prepared_record = self._prepare_record(record)
 
         feature_record = [
-            {"FeatureName": k, "ValueAsString": str(v)}
-            for k, v in prepared_record.items()
+            {"FeatureName": k, "ValueAsString": str(v)} for k, v in prepared_record.items()
         ]
 
         response = self._featurestore_runtime.put_record(
@@ -221,9 +218,7 @@ class FeatureIngestion:
         for source_col, target_col in categorical_mappings:
             if source_col in encoded.columns:
                 if target_col not in encoded.columns:
-                    encoded[target_col] = encoded[source_col].apply(
-                        lambda x: hash(str(x)) % 100000
-                    )
+                    encoded[target_col] = encoded[source_col].apply(lambda x: hash(str(x)) % 100000)
 
         return encoded
 

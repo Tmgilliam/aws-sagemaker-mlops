@@ -65,10 +65,12 @@ class ModelLineageTracker:
         artifact_name = f"{self.project_name}-data-{source_name}"
 
         props = properties or {}
-        props.update({
-            "source_type": source_type,
-            "registered_at": datetime.utcnow().isoformat(),
-        })
+        props.update(
+            {
+                "source_type": source_type,
+                "registered_at": datetime.utcnow().isoformat(),
+            }
+        )
 
         try:
             response = self._sm_client.create_artifact(
@@ -251,9 +253,7 @@ class ModelLineageTracker:
             Training job lineage information.
         """
         try:
-            response = self._sm_client.describe_training_job(
-                TrainingJobName=training_job_name
-            )
+            response = self._sm_client.describe_training_job(TrainingJobName=training_job_name)
 
             return {
                 "training_job_name": training_job_name,
@@ -345,9 +345,7 @@ class ModelLineageTracker:
             Complete lineage report.
         """
         try:
-            mp_response = self._sm_client.describe_model_package(
-                ModelPackageName=model_package_arn
-            )
+            mp_response = self._sm_client.describe_model_package(ModelPackageName=model_package_arn)
 
             report = {
                 "report_generated_at": datetime.utcnow().isoformat(),
@@ -365,10 +363,12 @@ class ModelLineageTracker:
 
             containers = mp_response.get("InferenceSpecification", {}).get("Containers", [])
             for container in containers:
-                report["model_artifacts"].append({
-                    "image": container.get("Image"),
-                    "model_data_url": container.get("ModelDataUrl"),
-                })
+                report["model_artifacts"].append(
+                    {
+                        "image": container.get("Image"),
+                        "model_data_url": container.get("ModelDataUrl"),
+                    }
+                )
 
             metrics = mp_response.get("ModelMetrics", {})
             if metrics:

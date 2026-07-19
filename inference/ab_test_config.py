@@ -159,7 +159,7 @@ class ABTestManager:
             "experiment_name": config.experiment_name,
             "control_variant": config.control_variant.name,
             "treatment_variant": config.treatment_variant.name,
-            "traffic_split": f"{100-config.traffic_split}% / {config.traffic_split}%",
+            "traffic_split": f"{100 - config.traffic_split}% / {config.traffic_split}%",
         }
 
     def update_traffic_split(
@@ -219,11 +219,13 @@ class ABTestManager:
         rollout_plan = []
         for step in range(1, steps + 1):
             current_weight = min(current_weight + weight_increment, target_treatment_weight)
-            rollout_plan.append({
-                "step": step,
-                "treatment_weight": round(current_weight, 1),
-                "control_weight": round(100 - current_weight, 1),
-            })
+            rollout_plan.append(
+                {
+                    "step": step,
+                    "treatment_weight": round(current_weight, 1),
+                    "control_weight": round(100 - current_weight, 1),
+                }
+            )
 
         return {
             "total_steps": steps,
@@ -262,9 +264,7 @@ class ABTestManager:
                 Statistics=["Sum"],
             )
 
-            total_invocations = sum(
-                dp["Sum"] for dp in response.get("Datapoints", [])
-            )
+            total_invocations = sum(dp["Sum"] for dp in response.get("Datapoints", []))
 
             latency_response = self._cw_client.get_metric_statistics(
                 Namespace="AWS/SageMaker",
@@ -281,7 +281,8 @@ class ABTestManager:
 
             metrics[variant_name] = {
                 "invocations": total_invocations,
-                "avg_latency_ms": latency_response.get("Datapoints", [{}])[0].get("Average", 0) / 1000,
+                "avg_latency_ms": latency_response.get("Datapoints", [{}])[0].get("Average", 0)
+                / 1000,
             }
 
         return metrics
@@ -308,7 +309,9 @@ class ABTestManager:
         control_f1 = control_metrics.get("f1_score", 0)
         treatment_f1 = treatment_metrics.get("f1_score", 0)
 
-        relative_improvement = (treatment_f1 - control_f1) / control_f1 * 100 if control_f1 > 0 else 0
+        relative_improvement = (
+            (treatment_f1 - control_f1) / control_f1 * 100 if control_f1 > 0 else 0
+        )
 
         if relative_improvement > 5:
             recommendation = "DEPLOY_TREATMENT"

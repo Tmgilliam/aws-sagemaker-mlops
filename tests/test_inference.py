@@ -139,21 +139,23 @@ class TestInputFn:
 
     def test_json_single_object_parsing(self) -> None:
         """input_fn should handle single JSON object."""
-        single_obj = json.dumps({
-            "order_id": "SO001",
-            "order_priority": 1,
-            "order_qty": 100,
-            "current_available_qty": 80,
-            "historical_lead_time_days": 10.5,
-            "supplier_reliability_score": 0.85,
-            "num_open_orders_customer": 3,
-            "past_due_invoices_flag": 0,
-            "weekday_ordered": 0,
-            "month_ordered": 1,
-            "customer_id": "CUST001",
-            "item_id": "ITEM001",
-            "plant": "P001",
-        })
+        single_obj = json.dumps(
+            {
+                "order_id": "SO001",
+                "order_priority": 1,
+                "order_qty": 100,
+                "current_available_qty": 80,
+                "historical_lead_time_days": 10.5,
+                "supplier_reliability_score": 0.85,
+                "num_open_orders_customer": 3,
+                "past_due_invoices_flag": 0,
+                "weekday_ordered": 0,
+                "month_ordered": 1,
+                "customer_id": "CUST001",
+                "item_id": "ITEM001",
+                "plant": "P001",
+            }
+        )
 
         df = input_fn(single_obj, "application/json")
         assert len(df) == 1
@@ -201,9 +203,7 @@ class TestPredictFn:
             assert pred["late_flag_pred"] in [0, 1]
             assert 0 <= pred["late_probability"] <= 1
 
-    def test_prediction_without_order_id(
-        self, trained_model: RandomForestClassifier
-    ) -> None:
+    def test_prediction_without_order_id(self, trained_model: RandomForestClassifier) -> None:
         """predict_fn should handle missing order_id."""
         data = {
             "order_priority": [1],
@@ -224,9 +224,7 @@ class TestPredictFn:
 
         assert predictions[0]["order_id"] == "order-0"
 
-    def test_categorical_encoding_in_predict(
-        self, trained_model: RandomForestClassifier
-    ) -> None:
+    def test_categorical_encoding_in_predict(self, trained_model: RandomForestClassifier) -> None:
         """predict_fn should encode categoricals correctly."""
         data = {
             "order_id": ["SO001"],
@@ -290,9 +288,7 @@ class TestOutputFn:
 class TestEndToEndInference:
     """End-to-end inference tests."""
 
-    def test_full_inference_pipeline_csv(
-        self, model_dir: str, sample_csv_input: str
-    ) -> None:
+    def test_full_inference_pipeline_csv(self, model_dir: str, sample_csv_input: str) -> None:
         """Test full inference pipeline with CSV."""
         model = model_fn(model_dir)
 
@@ -305,9 +301,7 @@ class TestEndToEndInference:
         result = json.loads(output)
         assert len(result) == 2
 
-    def test_full_inference_pipeline_json(
-        self, model_dir: str, sample_json_input: str
-    ) -> None:
+    def test_full_inference_pipeline_json(self, model_dir: str, sample_json_input: str) -> None:
         """Test full inference pipeline with JSON."""
         model = model_fn(model_dir)
         input_data = input_fn(sample_json_input, "application/json")

@@ -167,23 +167,16 @@ class ERPFeatureGroup:
 
     def describe_feature_group(self) -> Dict[str, Any]:
         """Get Feature Group details."""
-        return self._sm_client.describe_feature_group(
-            FeatureGroupName=self.feature_group_name
-        )
+        return self._sm_client.describe_feature_group(FeatureGroupName=self.feature_group_name)
 
     def delete_feature_group(self) -> None:
         """Delete the Feature Group."""
         logger.warning("Deleting Feature Group: %s", self.feature_group_name)
-        self._sm_client.delete_feature_group(
-            FeatureGroupName=self.feature_group_name
-        )
+        self._sm_client.delete_feature_group(FeatureGroupName=self.feature_group_name)
 
     def get_feature_definitions(self) -> List[Dict[str, str]]:
         """Return feature definitions as a list of dicts."""
-        return [
-            {"name": fd["name"], "type": fd["type"].value}
-            for fd in ERP_FEATURE_DEFINITIONS
-        ]
+        return [{"name": fd["name"], "type": fd["type"].value} for fd in ERP_FEATURE_DEFINITIONS]
 
     def get_athena_table_name(self) -> str:
         """Get the Athena table name for offline store queries."""
@@ -219,10 +212,7 @@ class ERPFeatureGroup:
     def get_model_feature_names() -> List[str]:
         """Get feature names used for model training (excludes target and IDs)."""
         excluded = {"order_id", "record_id", "event_time", "late_flag"}
-        return [
-            fd["name"] for fd in ERP_FEATURE_DEFINITIONS
-            if fd["name"] not in excluded
-        ]
+        return [fd["name"] for fd in ERP_FEATURE_DEFINITIONS if fd["name"] not in excluded]
 
 
 def create_feature_group_cli():

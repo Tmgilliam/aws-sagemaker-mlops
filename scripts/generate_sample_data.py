@@ -154,9 +154,7 @@ def generate_erp_features(
         lead_time_profile = assign_lead_time_profile(item_id, plant)
 
         rel_mean, rel_std = SUPPLIER_RELIABILITY_PROFILES[supplier_profile]
-        supplier_reliability_score = np.clip(
-            np.random.normal(rel_mean, rel_std), 0.1, 1.0
-        )
+        supplier_reliability_score = np.clip(np.random.normal(rel_mean, rel_std), 0.1, 1.0)
 
         lt_mean, lt_std = LEAD_TIME_PROFILES[lead_time_profile]
         historical_lead_time_days = max(1, np.random.normal(lt_mean, lt_std))
@@ -185,23 +183,25 @@ def generate_erp_features(
             past_due_invoices_flag=past_due_invoices_flag,
         )
 
-        records.append({
-            "order_id": generate_order_id(i, order_date),
-            "order_date": order_date.strftime("%Y-%m-%d"),
-            "plant": plant,
-            "customer_id": customer_id,
-            "item_id": item_id,
-            "order_priority": order_priority,
-            "order_qty": order_qty,
-            "current_available_qty": current_available_qty,
-            "historical_lead_time_days": round(historical_lead_time_days, 1),
-            "supplier_reliability_score": round(supplier_reliability_score, 3),
-            "num_open_orders_customer": num_open_orders_customer,
-            "past_due_invoices_flag": past_due_invoices_flag,
-            "weekday_ordered": weekday_ordered,
-            "month_ordered": month_ordered,
-            "late_flag": late_flag,
-        })
+        records.append(
+            {
+                "order_id": generate_order_id(i, order_date),
+                "order_date": order_date.strftime("%Y-%m-%d"),
+                "plant": plant,
+                "customer_id": customer_id,
+                "item_id": item_id,
+                "order_priority": order_priority,
+                "order_qty": order_qty,
+                "current_available_qty": current_available_qty,
+                "historical_lead_time_days": round(historical_lead_time_days, 1),
+                "supplier_reliability_score": round(supplier_reliability_score, 3),
+                "num_open_orders_customer": num_open_orders_customer,
+                "past_due_invoices_flag": past_due_invoices_flag,
+                "weekday_ordered": weekday_ordered,
+                "month_ordered": month_ordered,
+                "late_flag": late_flag,
+            }
+        )
 
     df = pd.DataFrame(records)
 

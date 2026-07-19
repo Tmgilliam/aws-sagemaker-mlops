@@ -116,6 +116,7 @@ class ShadowDeploymentManager:
     def _should_mirror(self) -> bool:
         """Determine if request should be mirrored to shadow."""
         import random
+
         return random.random() * 100 < self.config.capture_percentage
 
     def _log_comparison(
@@ -138,9 +139,7 @@ class ShadowDeploymentManager:
                 "result": shadow_result,
                 "latency_ms": shadow_latency,
             },
-            "predictions_match": self._compare_predictions(
-                production_result, shadow_result
-            ),
+            "predictions_match": self._compare_predictions(production_result, shadow_result),
         }
 
         self._comparison_results.append(comparison)
@@ -208,22 +207,22 @@ class ShadowDeploymentManager:
         Returns:
             List of mismatch details.
         """
-        mismatches = [
-            c for c in self._comparison_results
-            if not c["predictions_match"]
-        ]
+        mismatches = [c for c in self._comparison_results if not c["predictions_match"]]
 
         analysis = []
         for mismatch in mismatches:
-            analysis.append({
-                "timestamp": mismatch["timestamp"],
-                "production_prediction": mismatch["production"]["result"],
-                "shadow_prediction": mismatch["shadow"]["result"],
-                "payload_summary": {
-                    k: v for k, v in mismatch["payload"].items()
-                    if k in ["order_id", "order_priority", "historical_lead_time_days"]
-                },
-            })
+            analysis.append(
+                {
+                    "timestamp": mismatch["timestamp"],
+                    "production_prediction": mismatch["production"]["result"],
+                    "shadow_prediction": mismatch["shadow"]["result"],
+                    "payload_summary": {
+                        k: v
+                        for k, v in mismatch["payload"].items()
+                        if k in ["order_id", "order_priority", "historical_lead_time_days"]
+                    },
+                }
+            )
 
         return analysis
 
@@ -334,12 +333,17 @@ def shadow_deployment_cli():
         print("Production result:", json.dumps(result, indent=2))
         print("\nComparison summary:", json.dumps(manager.get_comparison_summary(), indent=2))
     else:
-        print(json.dumps({
-            "production_endpoint": args.production_endpoint,
-            "shadow_endpoint": args.shadow_endpoint,
-            "capture_percentage": args.capture_pct,
-            "status": "configured",
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "production_endpoint": args.production_endpoint,
+                    "shadow_endpoint": args.shadow_endpoint,
+                    "capture_percentage": args.capture_pct,
+                    "status": "configured",
+                },
+                indent=2,
+            )
+        )
 
 
 if __name__ == "__main__":

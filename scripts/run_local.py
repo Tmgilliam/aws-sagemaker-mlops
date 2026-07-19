@@ -81,8 +81,8 @@ def run_preprocessing(
     with open(report_dir / "data_quality_report.json", "w") as f:
         json.dump(report, f, indent=2)
 
-    print(f"Train set: {len(train_df)} rows ({len(train_df)/len(prepared):.1%})")
-    print(f"Test set: {len(test_df)} rows ({len(test_df)/len(prepared):.1%})")
+    print(f"Train set: {len(train_df)} rows ({len(train_df) / len(prepared):.1%})")
+    print(f"Test set: {len(test_df)} rows ({len(test_df) / len(prepared):.1%})")
     print(f"Late rate: {prepared[TARGET_COLUMN].mean():.1%}")
 
     return {

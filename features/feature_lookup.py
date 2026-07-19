@@ -40,9 +40,7 @@ class OnlineFeatureLookup:
         """
         self.feature_group_name = feature_group_name
         self._boto_session = boto3.Session(region_name=region)
-        self._featurestore_runtime = self._boto_session.client(
-            "sagemaker-featurestore-runtime"
-        )
+        self._featurestore_runtime = self._boto_session.client("sagemaker-featurestore-runtime")
         self._model_features = ERPFeatureGroup.get_model_feature_names()
 
     def get_record(
@@ -111,9 +109,7 @@ class OnlineFeatureLookup:
         if feature_names:
             identifiers[0]["FeatureNames"] = feature_names
 
-        response = self._featurestore_runtime.batch_get_record(
-            Identifiers=identifiers
-        )
+        response = self._featurestore_runtime.batch_get_record(Identifiers=identifiers)
 
         results = {}
         for record_response in response.get("Records", []):
@@ -198,6 +194,7 @@ class OnlineFeatureLookup:
         if record_id is None:
             order_id = order_payload.get("order_id", "")
             from features.ingest_features import FeatureIngestion
+
             record_id = FeatureIngestion._generate_record_id({"order_id": order_id})
 
         stored_features = self.get_record(record_id)
@@ -214,8 +211,7 @@ class OnlineFeatureLookup:
         from features.feature_group import ERP_FEATURE_DEFINITIONS
 
         feature_def = next(
-            (fd for fd in ERP_FEATURE_DEFINITIONS if fd["name"] == feature_name),
-            None
+            (fd for fd in ERP_FEATURE_DEFINITIONS if fd["name"] == feature_name), None
         )
 
         if feature_def is None:

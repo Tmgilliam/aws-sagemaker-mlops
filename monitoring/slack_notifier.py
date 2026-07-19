@@ -73,9 +73,7 @@ class SlackNotifier:
         if SLACK_WEBHOOK_SECRET_NAME:
             try:
                 secrets = boto3.client("secretsmanager")
-                response = secrets.get_secret_value(
-                    SecretId=SLACK_WEBHOOK_SECRET_NAME
-                )
+                response = secrets.get_secret_value(SecretId=SLACK_WEBHOOK_SECRET_NAME)
                 secret = json.loads(response["SecretString"])
                 return secret.get("webhook_url", "")
             except Exception as e:
@@ -155,46 +153,56 @@ class SlackNotifier:
             constraint = violation.get("constraint_check_type", "")
             description = violation.get("description", "")[:150]
 
-            blocks.append({
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*{feature}*\n_{constraint}_\n{description}",
-                },
-            })
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*{feature}*\n_{constraint}_\n{description}",
+                    },
+                }
+            )
 
         if len(violations) > 5:
-            blocks.append({
-                "type": "context",
-                "elements": [{
-                    "type": "mrkdwn",
-                    "text": f"_...and {len(violations) - 5} more violations_",
-                }],
-            })
+            blocks.append(
+                {
+                    "type": "context",
+                    "elements": [
+                        {
+                            "type": "mrkdwn",
+                            "text": f"_...and {len(violations) - 5} more violations_",
+                        }
+                    ],
+                }
+            )
 
-        blocks.extend([
-            {"type": "divider"},
-            {
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*Operational Impact:*\n{operational_impact}",
+        blocks.extend(
+            [
+                {"type": "divider"},
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*Operational Impact:*\n{operational_impact}",
+                    },
                 },
-            },
-            {
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": "*Action Required:* Review drift report and ERP extracts. Consider model retraining if drift persists.",
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "*Action Required:* Review drift report and ERP extracts. Consider model retraining if drift persists.",
+                    },
                 },
-            },
-        ])
+            ]
+        )
 
         message = {
             "blocks": blocks,
-            "attachments": [{
-                "color": SEVERITY_COLORS["HIGH"],
-            }],
+            "attachments": [
+                {
+                    "color": SEVERITY_COLORS["HIGH"],
+                }
+            ],
         }
 
         return self._send_message(message)
@@ -248,32 +256,41 @@ class SlackNotifier:
                     {"type": "mrkdwn", "text": f"*Pipeline:*\n{pipeline_name}"},
                     {"type": "mrkdwn", "text": f"*Environment:*\n{ENVIRONMENT}"},
                     {"type": "mrkdwn", "text": f"*Status:*\n{status}"},
-                    {"type": "mrkdwn", "text": f"*Time:*\n{datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}"},
+                    {
+                        "type": "mrkdwn",
+                        "text": f"*Time:*\n{datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}",
+                    },
                 ],
             },
         ]
 
         if metrics and status == "Succeeded":
-            metrics_text = "\n".join([
-                f"• {k}: {v:.4f}" if isinstance(v, float) else f"• {k}: {v}"
-                for k, v in metrics.items()
-            ])
-            blocks.append({
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*Evaluation Metrics:*\n```{metrics_text}```",
-                },
-            })
+            metrics_text = "\n".join(
+                [
+                    f"• {k}: {v:.4f}" if isinstance(v, float) else f"• {k}: {v}"
+                    for k, v in metrics.items()
+                ]
+            )
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*Evaluation Metrics:*\n```{metrics_text}```",
+                    },
+                }
+            )
 
         if failure_reason and status == "Failed":
-            blocks.append({
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*Failure Reason:*\n```{failure_reason[:500]}```",
-                },
-            })
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*Failure Reason:*\n```{failure_reason[:500]}```",
+                    },
+                }
+            )
 
         message = {
             "blocks": blocks,
@@ -314,7 +331,10 @@ class SlackNotifier:
                     {"type": "mrkdwn", "text": f"*Endpoint:*\n{endpoint_name}"},
                     {"type": "mrkdwn", "text": f"*Environment:*\n{ENVIRONMENT}"},
                     {"type": "mrkdwn", "text": f"*Alert Type:*\n{alert_type}"},
-                    {"type": "mrkdwn", "text": f"*Time:*\n{datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}"},
+                    {
+                        "type": "mrkdwn",
+                        "text": f"*Time:*\n{datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}",
+                    },
                 ],
             },
             {
@@ -352,7 +372,10 @@ class SlackNotifier:
                 "type": "section",
                 "fields": [
                     {"type": "mrkdwn", "text": f"*Severity:*\n{severity}"},
-                    {"type": "mrkdwn", "text": f"*Environment:*\n{alert.get('environment', ENVIRONMENT)}"},
+                    {
+                        "type": "mrkdwn",
+                        "text": f"*Environment:*\n{alert.get('environment', ENVIRONMENT)}",
+                    },
                 ],
             },
         ]
@@ -360,22 +383,26 @@ class SlackNotifier:
         details = alert.get("details", {})
         if details:
             details_text = json.dumps(details, indent=2, default=str)
-            blocks.append({
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*Details:*\n```{details_text[:2000]}```",
-                },
-            })
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*Details:*\n```{details_text[:2000]}```",
+                    },
+                }
+            )
 
         if alert.get("action_required"):
-            blocks.append({
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*Action Required:*\n{alert['action_required']}",
-                },
-            })
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*Action Required:*\n{alert['action_required']}",
+                    },
+                }
+            )
 
         return {
             "blocks": blocks,
@@ -428,11 +455,13 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 alert = json.loads(message)
                 notifier.send_alert(alert)
             except json.JSONDecodeError:
-                notifier.send_alert({
-                    "title": "SNS Alert",
-                    "severity": "INFO",
-                    "details": {"message": message},
-                })
+                notifier.send_alert(
+                    {
+                        "title": "SNS Alert",
+                        "severity": "INFO",
+                        "details": {"message": message},
+                    }
+                )
 
     return {"statusCode": 200}
 

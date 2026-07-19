@@ -99,6 +99,7 @@ class MultiModelEndpointManager:
 
         if enable_data_capture and data_capture_s3_uri:
             from sagemaker.model_monitor import DataCaptureConfig
+
             deploy_kwargs["data_capture_config"] = DataCaptureConfig(
                 enable_capture=True,
                 sampling_percentage=100,
@@ -172,9 +173,7 @@ class MultiModelEndpointManager:
         Returns:
             List of model names.
         """
-        response = self._sm_client.describe_endpoint(
-            EndpointName=self.endpoint_name
-        )
+        response = self._sm_client.describe_endpoint(EndpointName=self.endpoint_name)
 
         return {
             "endpoint_status": response["EndpointStatus"],

@@ -165,9 +165,7 @@ class TestModelSerialization:
         loaded_predictions = loaded_model.predict(x_train[:5])
         np.testing.assert_array_equal(original_predictions, loaded_predictions)
 
-    def test_loaded_model_has_feature_importances(
-        self, training_data: pd.DataFrame
-    ) -> None:
+    def test_loaded_model_has_feature_importances(self, training_data: pd.DataFrame) -> None:
         """Loaded model should retain feature importances."""
         x_train = training_data[FEATURE_COLUMNS]
         y_train = training_data[TARGET_COLUMN]

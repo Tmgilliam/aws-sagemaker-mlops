@@ -234,11 +234,7 @@ class AlertHandler:
 
     def _get_monitor_violations(self, detail: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Retrieve violation details from Model Monitor output."""
-        output_s3_uri = (
-            detail.get("MonitoringOutput", {})
-            .get("S3Output", {})
-            .get("S3Uri", "")
-        )
+        output_s3_uri = detail.get("MonitoringOutput", {}).get("S3Output", {}).get("S3Uri", "")
 
         if not output_s3_uri:
             return []
@@ -279,11 +275,13 @@ class AlertHandler:
             constraint = v.get("constraint_check_type", "unknown")
             description = v.get("description", "")
 
-            violation_summary.append({
-                "feature": feature,
-                "constraint": constraint,
-                "description": description[:200],
-            })
+            violation_summary.append(
+                {
+                    "feature": feature,
+                    "constraint": constraint,
+                    "description": description[:200],
+                }
+            )
 
         return {
             "title": "Data Quality Violations Detected",

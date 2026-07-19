@@ -194,9 +194,7 @@ class TestEvaluationReport:
         for key in required_keys:
             assert key in metrics
 
-    def test_evaluation_report_json_serializable(
-        self, trained_model_and_data: tuple
-    ) -> None:
+    def test_evaluation_report_json_serializable(self, trained_model_and_data: tuple) -> None:
         """Evaluation report should be JSON serializable."""
         model, test_df = trained_model_and_data
 
@@ -220,9 +218,7 @@ class TestEvaluationReport:
 
         assert parsed == metrics
 
-    def test_evaluation_report_saves_to_file(
-        self, trained_model_and_data: tuple
-    ) -> None:
+    def test_evaluation_report_saves_to_file(self, trained_model_and_data: tuple) -> None:
         """Evaluation report should save to file correctly."""
         model, test_df = trained_model_and_data
 
@@ -241,9 +237,7 @@ class TestEvaluationReport:
             "test_rows": int(len(test_df)),
         }
 
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".json", delete=False
-        ) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(metrics, f, indent=2)
             temp_path = f.name
 
@@ -256,9 +250,7 @@ class TestEvaluationReport:
 class TestQualityGate:
     """Tests for F1 threshold quality gate."""
 
-    def test_quality_gate_passes_above_threshold(
-        self, trained_model_and_data: tuple
-    ) -> None:
+    def test_quality_gate_passes_above_threshold(self, trained_model_and_data: tuple) -> None:
         """Quality gate should pass when F1 >= threshold."""
         model, test_df = trained_model_and_data
 
@@ -268,9 +260,7 @@ class TestQualityGate:
         threshold = 0.0
         assert f1 >= threshold
 
-    def test_quality_gate_fails_below_threshold(
-        self, trained_model_and_data: tuple
-    ) -> None:
+    def test_quality_gate_fails_below_threshold(self, trained_model_and_data: tuple) -> None:
         """Quality gate should fail when F1 < threshold."""
         model, test_df = trained_model_and_data
 
@@ -280,9 +270,7 @@ class TestQualityGate:
         threshold = 1.0
         assert f1 < threshold
 
-    def test_perfect_model_passes_any_threshold(
-        self, perfect_model_and_data: tuple
-    ) -> None:
+    def test_perfect_model_passes_any_threshold(self, perfect_model_and_data: tuple) -> None:
         """Perfect model should pass any threshold <= 1.0."""
         model, test_df = perfect_model_and_data
 

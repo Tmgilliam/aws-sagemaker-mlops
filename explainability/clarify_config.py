@@ -223,7 +223,9 @@ class ClarifyConfiguration:
         config = {
             "data_config": self.get_data_config(),
             "bias_config": self.get_bias_config(facet_name=facet_name),
-            "model_config": self.get_model_config() if self.model_name or self.endpoint_name else None,
+            "model_config": self.get_model_config()
+            if self.model_name or self.endpoint_name
+            else None,
             "predicted_label_config": self.get_predicted_label_config(),
         }
 

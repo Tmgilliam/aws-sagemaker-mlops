@@ -266,21 +266,29 @@ class OfflineFeatureQuery:
         table_name = self._feature_group.get_athena_table_name()
 
         numeric_features = [
-            "order_priority", "order_qty", "current_available_qty",
-            "historical_lead_time_days", "supplier_reliability_score",
-            "num_open_orders_customer", "past_due_invoices_flag",
-            "weekday_ordered", "month_ordered", "late_flag",
+            "order_priority",
+            "order_qty",
+            "current_available_qty",
+            "historical_lead_time_days",
+            "supplier_reliability_score",
+            "num_open_orders_customer",
+            "past_due_invoices_flag",
+            "weekday_ordered",
+            "month_ordered",
+            "late_flag",
         ]
 
         stats_expressions = []
         for feature in numeric_features:
-            stats_expressions.extend([
-                f"MIN({feature}) as {feature}_min",
-                f"MAX({feature}) as {feature}_max",
-                f"AVG({feature}) as {feature}_mean",
-                f"STDDEV({feature}) as {feature}_stddev",
-                f"COUNT({feature}) as {feature}_count",
-            ])
+            stats_expressions.extend(
+                [
+                    f"MIN({feature}) as {feature}_min",
+                    f"MAX({feature}) as {feature}_max",
+                    f"AVG({feature}) as {feature}_mean",
+                    f"STDDEV({feature}) as {feature}_stddev",
+                    f"COUNT({feature}) as {feature}_count",
+                ]
+            )
 
         stats_sql = ", ".join(stats_expressions)
 
@@ -301,9 +309,7 @@ class OfflineFeatureQuery:
         start_time = time.time()
 
         while time.time() - start_time < timeout_seconds:
-            response = self._athena_client.get_query_execution(
-                QueryExecutionId=query_execution_id
-            )
+            response = self._athena_client.get_query_execution(QueryExecutionId=query_execution_id)
             status = response["QueryExecution"]["Status"]["State"]
 
             if status in ["SUCCEEDED", "FAILED", "CANCELLED"]:
@@ -324,11 +330,9 @@ class OfflineFeatureQuery:
             result_set = page["ResultSet"]
 
             if columns is None:
-                columns = [
-                    col["Label"] for col in result_set["ResultSetMetadata"]["ColumnInfo"]
-                ]
+                columns = [col["Label"] for col in result_set["ResultSetMetadata"]["ColumnInfo"]]
 
-            for row in result_set["Rows"][1 if len(rows) == 0 else 0:]:
+            for row in result_set["Rows"][1 if len(rows) == 0 else 0 :]:
                 row_data = [field.get("VarCharValue", "") for field in row["Data"]]
                 rows.append(row_data)
 

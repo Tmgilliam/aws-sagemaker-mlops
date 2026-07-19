@@ -181,27 +181,31 @@ class SHAPExplainer:
             feat_val = feature_array[0, idx]
             direction = "increases" if shap_val > 0 else "decreases"
 
-            contributions.append({
-                "feature": feat,
-                "label": FEATURE_LABELS.get(feat, feat),
-                "value": float(feat_val),
-                "shap_value": float(shap_val),
-                "direction": direction,
-                "abs_importance": abs(float(shap_val)),
-            })
+            contributions.append(
+                {
+                    "feature": feat,
+                    "label": FEATURE_LABELS.get(feat, feat),
+                    "value": float(feat_val),
+                    "shap_value": float(shap_val),
+                    "direction": direction,
+                    "abs_importance": abs(float(shap_val)),
+                }
+            )
 
         contributions.sort(key=lambda x: x["abs_importance"], reverse=True)
 
         top_contributors = contributions[:5]
-        interpretation = self._interpret_prediction(
-            prediction, probability, top_contributors
-        )
+        interpretation = self._interpret_prediction(prediction, probability, top_contributors)
 
         return {
             "prediction": prediction,
             "probability": probability,
             "prediction_label": "Late" if prediction == 1 else "On-Time",
-            "confidence": "High" if abs(probability - 0.5) > 0.3 else "Medium" if abs(probability - 0.5) > 0.15 else "Low",
+            "confidence": "High"
+            if abs(probability - 0.5) > 0.3
+            else "Medium"
+            if abs(probability - 0.5) > 0.15
+            else "Low",
             "top_contributors": top_contributors,
             "interpretation": interpretation,
             "all_contributions": contributions,
@@ -224,12 +228,14 @@ class SHAPExplainer:
 
         mean_abs_shap = np.abs(shap_values).mean(axis=0)
 
-        importance_df = pd.DataFrame({
-            "feature": self.feature_names,
-            "label": [FEATURE_LABELS.get(f, f) for f in self.feature_names],
-            "mean_abs_shap": mean_abs_shap,
-            "std_shap": shap_values.std(axis=0),
-        })
+        importance_df = pd.DataFrame(
+            {
+                "feature": self.feature_names,
+                "label": [FEATURE_LABELS.get(f, f) for f in self.feature_names],
+                "mean_abs_shap": mean_abs_shap,
+                "std_shap": shap_values.std(axis=0),
+            }
+        )
 
         importance_df = importance_df.sort_values("mean_abs_shap", ascending=False)
         importance_df["rank"] = range(1, len(importance_df) + 1)
@@ -261,10 +267,9 @@ class SHAPExplainer:
             "n_samples": n_samples,
             "feature_names": self.feature_names,
             "explanations": explanations,
-            "global_importance": dict(zip(
-                self.feature_names,
-                np.abs(shap_values).mean(axis=0).tolist()
-            )),
+            "global_importance": dict(
+                zip(self.feature_names, np.abs(shap_values).mean(axis=0).tolist())
+            ),
         }
 
     def _interpret_prediction(
@@ -277,7 +282,7 @@ class SHAPExplainer:
         if prediction == 1:
             base = f"This order has a {probability:.0%} probability of being late."
         else:
-            base = f"This order has a {1-probability:.0%} probability of being on-time."
+            base = f"This order has a {1 - probability:.0%} probability of being on-time."
 
         reasons = []
         for contrib in top_contributors[:3]:
