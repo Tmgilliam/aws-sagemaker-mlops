@@ -1,0 +1,182 @@
+name: Train - SageMaker Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      f1_threshold:
+        description: "F1 score threshold for quality gate"
+        required: false
+        default: "0.75"
+      n_estimators:
+        description: "Number of trees in RandomForest"
+        required: false
+        default: "100"
+      max_depth:
+        description: "Max depth of trees"
+        required: false
+        default: "10"
+      environment:
+        description: "Target environment (dev, staging, prod)"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+
+env:
+  AWS_REGION: us-east-1
+  PYTHON_VERSION: "3.10"
+
+jobs:
+  validate:
+    name: Validate Pipeline Code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+      
+      - name: Run unit tests
+        run: pytest tests/test_preprocessing.py tests/test_training.py tests/test_evaluation.py -v
+
+  train:
+    name: Execute SageMaker Pipeline
+    runs-on: ubuntu-latest
+    needs: validate
+    environment: ${{ github.event.inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Set environment variables
+        run: |
+          echo "PIPELINE_NAME=erp-delay-risk-${{ github.event.inputs.environment }}-pipeline" >> $GITHUB_ENV
+          echo "S3_BUCKET=${{ secrets.S3_BUCKET }}" >> $GITHUB_ENV
+          echo "SAGEMAKER_ROLE=${{ secrets.SAGEMAKER_ROLE_ARN }}" >> $GITHUB_ENV
+      
+      - name: Upsert SageMaker Pipeline
+        run: |
+          python pipeline/pipeline_definition.py \
+            --role ${{ env.SAGEMAKER_ROLE }} \
+            --bucket ${{ env.S3_BUCKET }} \
+            --region ${{ env.AWS_REGION }} \
+            --pipeline-name ${{ env.PIPELINE_NAME }}
+      
+      - name: Start Pipeline Execution
+        id: start_pipeline
+        run: |
+          EXECUTION_ARN=$(python -c "
+          import boto3
+          import json
+          
+          sm = boto3.client('sagemaker', region_name='${{ env.AWS_REGION }}')
+          
+          response = sm.start_pipeline_execution(
+              PipelineName='${{ env.PIPELINE_NAME }}',
+              PipelineParameters=[
+                  {'Name': 'F1Threshold', 'Value': '${{ github.event.inputs.f1_threshold }}'},
+                  {'Name': 'NEstimators', 'Value': '${{ github.event.inputs.n_estimators }}'},
+                  {'Name': 'MaxDepth', 'Value': '${{ github.event.inputs.max_depth }}'},
+              ],
+              PipelineExecutionDisplayName='github-${{ github.run_id }}'
+          )
+          print(response['PipelineExecutionArn'])
+          ")
+          echo "execution_arn=$EXECUTION_ARN" >> $GITHUB_OUTPUT
+          echo "Pipeline execution started: $EXECUTION_ARN"
+      
+      - name: Wait for Pipeline Completion
+        run: |
+          python -c "
+          import boto3
+          import time
+          import sys
+          
+          sm = boto3.client('sagemaker', region_name='${{ env.AWS_REGION }}')
+          execution_arn = '${{ steps.start_pipeline.outputs.execution_arn }}'
+          
+          print(f'Waiting for pipeline execution: {execution_arn}')
+          
+          while True:
+              response = sm.describe_pipeline_execution(PipelineExecutionArn=execution_arn)
+              status = response['PipelineExecutionStatus']
+              print(f'Status: {status}')
+              
+              if status in ['Succeeded']:
+                  print('Pipeline completed successfully!')
+                  sys.exit(0)
+              elif status in ['Failed', 'Stopped']:
+                  print(f'Pipeline failed with status: {status}')
+                  if 'FailureReason' in response:
+                      print(f'Reason: {response[\"FailureReason\"]}')
+                  sys.exit(1)
+              
+              time.sleep(60)
+          "
+      
+      - name: Get Evaluation Metrics
+        if: success()
+        run: |
+          python -c "
+          import boto3
+          import json
+          
+          s3 = boto3.client('s3', region_name='${{ env.AWS_REGION }}')
+          
+          try:
+              response = s3.get_object(
+                  Bucket='${{ env.S3_BUCKET }}',
+                  Key='model-artifacts/evaluation/evaluation.json'
+              )
+              metrics = json.loads(response['Body'].read())
+              print('Evaluation Metrics:')
+              print(json.dumps(metrics, indent=2))
+          except Exception as e:
+              print(f'Could not retrieve metrics: {e}')
+          "
+
+  notify:
+    name: Notify
+    runs-on: ubuntu-latest
+    needs: train
+    if: always()
+    steps:
+      - name: Send notification
+        run: |
+          if [ "${{ needs.train.result }}" == "success" ]; then
+            echo "Pipeline training completed successfully"
+          else
+            echo "Pipeline training failed"
+          fi

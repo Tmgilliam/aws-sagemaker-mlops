@@ -1,0 +1,272 @@
+{
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "# ERP Delay Risk MLOps Dashboard\nReal-time monitoring for SageMaker pipeline, endpoint, and Model Monitor"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 1,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Endpoint Invocations",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "Invocations", "EndpointName", "${ENDPOINT_NAME}", "VariantName", "AllTraffic", {"stat": "Sum", "period": 60}]
+        ],
+        "period": 300,
+        "annotations": {
+          "horizontal": [
+            {"label": "No traffic", "value": 0, "fill": "below"}
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 1,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Endpoint Latency (ms)",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "ModelLatency", "EndpointName", "${ENDPOINT_NAME}", "VariantName", "AllTraffic", {"stat": "p50", "period": 60, "label": "P50"}],
+          ["...", {"stat": "p90", "period": 60, "label": "P90"}],
+          ["...", {"stat": "p99", "period": 60, "label": "P99"}]
+        ],
+        "yAxis": {
+          "left": {"label": "Microseconds"}
+        },
+        "annotations": {
+          "horizontal": [
+            {"label": "SLA Threshold", "value": 500000, "color": "#ff0000"}
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 1,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Endpoint Errors",
+        "view": "timeSeries",
+        "stacked": true,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "Invocation4XXErrors", "EndpointName", "${ENDPOINT_NAME}", "VariantName", "AllTraffic", {"stat": "Sum", "period": 60, "color": "#ff7f0e"}],
+          [".", "Invocation5XXErrors", ".", ".", ".", ".", {"stat": "Sum", "period": 60, "color": "#d62728"}]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 7,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Instance Utilization",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "CPUUtilization", "EndpointName", "${ENDPOINT_NAME}", "VariantName", "AllTraffic", {"stat": "Average", "period": 60, "label": "CPU %"}],
+          [".", "MemoryUtilization", ".", ".", ".", ".", {"stat": "Average", "period": 60, "label": "Memory %"}],
+          [".", "DiskUtilization", ".", ".", ".", ".", {"stat": "Average", "period": 60, "label": "Disk %"}]
+        ],
+        "yAxis": {
+          "left": {"min": 0, "max": 100}
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 7,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Model Monitor Data Quality",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["aws/sagemaker/Endpoints/data-metrics", "Violations", "EndpointName", "${ENDPOINT_NAME}", "MonitoringType", "DataQuality", {"stat": "Sum", "period": 3600}]
+        ],
+        "annotations": {
+          "horizontal": [
+            {"label": "Violation Threshold", "value": 1, "color": "#ff0000", "fill": "above"}
+          ]
+        }
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 13,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## Pipeline Metrics"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 14,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Pipeline Executions",
+        "view": "singleValue",
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "PipelineExecutionSucceeded", "PipelineName", "${PIPELINE_NAME}", {"stat": "Sum", "period": 86400, "label": "Succeeded (24h)"}],
+          [".", "PipelineExecutionFailed", ".", ".", {"stat": "Sum", "period": 86400, "label": "Failed (24h)"}]
+        ],
+        "period": 86400
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 14,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Pipeline Duration",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "PipelineExecutionDuration", "PipelineName", "${PIPELINE_NAME}", {"stat": "Average", "period": 3600}]
+        ],
+        "yAxis": {
+          "left": {"label": "Seconds"}
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 14,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Training Jobs",
+        "view": "timeSeries",
+        "stacked": true,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["AWS/SageMaker", "TrainingJobsSucceeded", {"stat": "Sum", "period": 3600, "color": "#2ca02c"}],
+          [".", "TrainingJobsFailed", {"stat": "Sum", "period": 3600, "color": "#d62728"}]
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 20,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## Alarm Status"
+      }
+    },
+    {
+      "type": "alarm",
+      "x": 0,
+      "y": 21,
+      "width": 24,
+      "height": 4,
+      "properties": {
+        "title": "Active Alarms",
+        "alarms": [
+          "arn:aws:cloudwatch:${AWS_REGION}:${ACCOUNT_ID}:alarm:${PROJECT_NAME}-endpoint-latency-high",
+          "arn:aws:cloudwatch:${AWS_REGION}:${ACCOUNT_ID}:alarm:${PROJECT_NAME}-endpoint-errors-high",
+          "arn:aws:cloudwatch:${AWS_REGION}:${ACCOUNT_ID}:alarm:${PROJECT_NAME}-model-monitor-violations",
+          "arn:aws:cloudwatch:${AWS_REGION}:${ACCOUNT_ID}:alarm:${PROJECT_NAME}-endpoint-no-invocations"
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 25,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## Feature Drift Indicators"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 26,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Lead Time Feature Drift",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["Custom/ERPDelayRisk", "FeatureDrift", "FeatureName", "historical_lead_time_days", {"stat": "Maximum", "period": 3600}]
+        ],
+        "annotations": {
+          "horizontal": [
+            {"label": "Drift Threshold", "value": 2.0, "color": "#ff0000"}
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 26,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Supplier Reliability Drift",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "${AWS_REGION}",
+        "metrics": [
+          ["Custom/ERPDelayRisk", "FeatureDrift", "FeatureName", "supplier_reliability_score", {"stat": "Maximum", "period": 3600}]
+        ],
+        "annotations": {
+          "horizontal": [
+            {"label": "Drift Threshold", "value": 2.0, "color": "#ff0000"}
+          ]
+        }
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 32,
+      "width": 24,
+      "height": 2,
+      "properties": {
+        "markdown": "### Quick Links\n- [SageMaker Console](https://console.aws.amazon.com/sagemaker/) | [S3 Model Artifacts](https://console.aws.amazon.com/s3/) | [CloudWatch Logs](https://console.aws.amazon.com/cloudwatch/)\n- **Last Updated:** Dashboard auto-refreshes every 5 minutes"
+      }
+    }
+  ]
+}

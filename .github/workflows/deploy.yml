@@ -1,0 +1,363 @@
+name: Deploy - SageMaker Endpoint
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_package_arn:
+        description: "Model package ARN to deploy (leave empty for latest approved)"
+        required: false
+      instance_type:
+        description: "Endpoint instance type"
+        required: false
+        default: "ml.m5.large"
+      instance_count:
+        description: "Initial instance count"
+        required: false
+        default: "1"
+      environment:
+        description: "Target environment"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+      deployment_strategy:
+        description: "Deployment strategy"
+        required: true
+        default: "rolling"
+        type: choice
+        options:
+          - rolling
+          - blue-green
+          - canary
+
+env:
+  AWS_REGION: us-east-1
+  PYTHON_VERSION: "3.10"
+
+jobs:
+  validate:
+    name: Validate Deployment
+    runs-on: ubuntu-latest
+    outputs:
+      model_package_arn: ${{ steps.get_model.outputs.model_package_arn }}
+    environment: ${{ github.event.inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      
+      - name: Install dependencies
+        run: pip install boto3
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Get latest approved model
+        id: get_model
+        run: |
+          MODEL_ARN=$(python -c "
+          import boto3
+          import sys
+          
+          sm = boto3.client('sagemaker', region_name='${{ env.AWS_REGION }}')
+          
+          # Use provided ARN or get latest approved
+          provided_arn = '${{ github.event.inputs.model_package_arn }}'
+          if provided_arn:
+              print(provided_arn)
+              sys.exit(0)
+          
+          # Get latest approved model from registry
+          try:
+              response = sm.list_model_packages(
+                  ModelPackageGroupName='erp-delay-risk-${{ github.event.inputs.environment }}-models',
+                  ModelApprovalStatus='Approved',
+                  SortBy='CreationTime',
+                  SortOrder='Descending',
+                  MaxResults=1
+              )
+              
+              if response['ModelPackageSummaryList']:
+                  print(response['ModelPackageSummaryList'][0]['ModelPackageArn'])
+              else:
+                  print('ERROR: No approved models found', file=sys.stderr)
+                  sys.exit(1)
+          except Exception as e:
+              print(f'ERROR: {e}', file=sys.stderr)
+              sys.exit(1)
+          ")
+          echo "model_package_arn=$MODEL_ARN" >> $GITHUB_OUTPUT
+          echo "Using model: $MODEL_ARN"
+
+  deploy:
+    name: Deploy Endpoint
+    runs-on: ubuntu-latest
+    needs: validate
+    environment: ${{ github.event.inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Set environment variables
+        run: |
+          echo "ENDPOINT_NAME=erp-delay-risk-${{ github.event.inputs.environment }}-endpoint" >> $GITHUB_ENV
+          echo "MODEL_PACKAGE_ARN=${{ needs.validate.outputs.model_package_arn }}" >> $GITHUB_ENV
+      
+      - name: Deploy endpoint (Rolling)
+        if: github.event.inputs.deployment_strategy == 'rolling'
+        run: |
+          python -c "
+          import boto3
+          import time
+          
+          sm = boto3.client('sagemaker', region_name='${{ env.AWS_REGION }}')
+          
+          endpoint_name = '${{ env.ENDPOINT_NAME }}'
+          model_package_arn = '${{ env.MODEL_PACKAGE_ARN }}'
+          instance_type = '${{ github.event.inputs.instance_type }}'
+          instance_count = int('${{ github.event.inputs.instance_count }}')
+          
+          # Create model from package
+          model_name = f'{endpoint_name}-model-{int(time.time())}'
+          sm.create_model(
+              ModelName=model_name,
+              PrimaryContainer={
+                  'ModelPackageName': model_package_arn
+              },
+              ExecutionRoleArn='${{ secrets.SAGEMAKER_ROLE_ARN }}'
+          )
+          print(f'Created model: {model_name}')
+          
+          # Create endpoint config
+          config_name = f'{endpoint_name}-config-{int(time.time())}'
+          sm.create_endpoint_config(
+              EndpointConfigName=config_name,
+              ProductionVariants=[{
+                  'VariantName': 'AllTraffic',
+                  'ModelName': model_name,
+                  'InstanceType': instance_type,
+                  'InitialInstanceCount': instance_count,
+                  'InitialVariantWeight': 1.0
+              }]
+          )
+          print(f'Created endpoint config: {config_name}')
+          
+          # Create or update endpoint
+          try:
+              sm.describe_endpoint(EndpointName=endpoint_name)
+              print(f'Updating existing endpoint: {endpoint_name}')
+              sm.update_endpoint(
+                  EndpointName=endpoint_name,
+                  EndpointConfigName=config_name
+              )
+          except sm.exceptions.ClientError:
+              print(f'Creating new endpoint: {endpoint_name}')
+              sm.create_endpoint(
+                  EndpointName=endpoint_name,
+                  EndpointConfigName=config_name
+              )
+          
+          print('Deployment initiated successfully')
+          "
+      
+      - name: Deploy endpoint (Blue-Green)
+        if: github.event.inputs.deployment_strategy == 'blue-green'
+        run: |
+          python -c "
+          import boto3
+          import time
+          
+          sm = boto3.client('sagemaker', region_name='${{ env.AWS_REGION }}')
+          
+          endpoint_name = '${{ env.ENDPOINT_NAME }}'
+          model_package_arn = '${{ env.MODEL_PACKAGE_ARN }}'
+          instance_type = '${{ github.event.inputs.instance_type }}'
+          instance_count = int('${{ github.event.inputs.instance_count }}')
+          
+          # Create model
+          model_name = f'{endpoint_name}-model-{int(time.time())}'
+          sm.create_model(
+              ModelName=model_name,
+              PrimaryContainer={'ModelPackageName': model_package_arn},
+              ExecutionRoleArn='${{ secrets.SAGEMAKER_ROLE_ARN }}'
+          )
+          
+          # Create endpoint config with blue-green deployment
+          config_name = f'{endpoint_name}-config-{int(time.time())}'
+          sm.create_endpoint_config(
+              EndpointConfigName=config_name,
+              ProductionVariants=[{
+                  'VariantName': 'AllTraffic',
+                  'ModelName': model_name,
+                  'InstanceType': instance_type,
+                  'InitialInstanceCount': instance_count,
+                  'InitialVariantWeight': 1.0
+              }]
+          )
+          
+          # Update with blue-green deployment configuration
+          try:
+              sm.describe_endpoint(EndpointName=endpoint_name)
+              sm.update_endpoint(
+                  EndpointName=endpoint_name,
+                  EndpointConfigName=config_name,
+                  DeploymentConfig={
+                      'BlueGreenUpdatePolicy': {
+                          'TrafficRoutingConfiguration': {
+                              'Type': 'ALL_AT_ONCE',
+                              'WaitIntervalInSeconds': 300
+                          },
+                          'TerminationWaitInSeconds': 300,
+                          'MaximumExecutionTimeoutInSeconds': 3600
+                      },
+                      'AutoRollbackConfiguration': {
+                          'Alarms': []
+                      }
+                  }
+              )
+          except sm.exceptions.ClientError:
+              sm.create_endpoint(
+                  EndpointName=endpoint_name,
+                  EndpointConfigName=config_name
+              )
+          
+          print('Blue-green deployment initiated')
+          "
+      
+      - name: Wait for deployment
+        run: |
+          python -c "
+          import boto3
+          import time
+          import sys
+          
+          sm = boto3.client('sagemaker', region_name='${{ env.AWS_REGION }}')
+          endpoint_name = '${{ env.ENDPOINT_NAME }}'
+          
+          print(f'Waiting for endpoint: {endpoint_name}')
+          
+          for _ in range(60):  # Max 60 minutes
+              response = sm.describe_endpoint(EndpointName=endpoint_name)
+              status = response['EndpointStatus']
+              print(f'Status: {status}')
+              
+              if status == 'InService':
+                  print('Endpoint is now in service!')
+                  sys.exit(0)
+              elif status in ['Failed', 'RollingBack']:
+                  print(f'Deployment failed: {status}')
+                  if 'FailureReason' in response:
+                      print(f'Reason: {response[\"FailureReason\"]}')
+                  sys.exit(1)
+              
+              time.sleep(60)
+          
+          print('Timeout waiting for endpoint')
+          sys.exit(1)
+          "
+
+  smoke-test:
+    name: Smoke Test
+    runs-on: ubuntu-latest
+    needs: deploy
+    environment: ${{ github.event.inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dependencies
+        run: pip install boto3 pandas
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Run smoke test
+        run: |
+          python -c "
+          import boto3
+          import json
+          
+          runtime = boto3.client('sagemaker-runtime', region_name='${{ env.AWS_REGION }}')
+          
+          # Sample test payload
+          test_payload = {
+              'order_id': 'TEST001',
+              'order_priority': 2,
+              'order_qty': 100,
+              'current_available_qty': 80,
+              'historical_lead_time_days': 12.5,
+              'supplier_reliability_score': 0.85,
+              'num_open_orders_customer': 5,
+              'past_due_invoices_flag': 0,
+              'weekday_ordered': 2,
+              'month_ordered': 6,
+              'customer_id': 'CUST001',
+              'item_id': 'ITEM001',
+              'plant': 'P001'
+          }
+          
+          response = runtime.invoke_endpoint(
+              EndpointName='erp-delay-risk-${{ github.event.inputs.environment }}-endpoint',
+              ContentType='application/json',
+              Accept='application/json',
+              Body=json.dumps(test_payload)
+          )
+          
+          result = json.loads(response['Body'].read())
+          print('Smoke test result:')
+          print(json.dumps(result, indent=2))
+          
+          # Validate response structure
+          assert 'order_id' in result[0]
+          assert 'late_flag_pred' in result[0]
+          assert 'late_probability' in result[0]
+          assert result[0]['late_flag_pred'] in [0, 1]
+          assert 0 <= result[0]['late_probability'] <= 1
+          
+          print('Smoke test passed!')
+          "

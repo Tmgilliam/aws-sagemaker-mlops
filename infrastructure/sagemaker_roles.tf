@@ -1,12 +1,8 @@
 # IAM roles for SageMaker MLOps — ERP delay risk pipeline
-
-variable "project_name" {
-  type    = string
-  default = "erp-delay-risk"
-}
+# Variables are defined in variables.tf
 
 resource "aws_iam_role" "sagemaker_execution" {
-  name = "${var.project_name}-sagemaker-execution"
+  name = "${local.name_prefix}-sagemaker-execution"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -26,7 +22,7 @@ resource "aws_iam_role_policy_attachment" "sagemaker_full" {
 }
 
 resource "aws_iam_role_policy" "s3_bucket_access" {
-  name = "${var.project_name}-s3-access"
+  name = "${local.name_prefix}-s3-access"
   role = aws_iam_role.sagemaker_execution.id
 
   policy = jsonencode({
@@ -41,14 +37,14 @@ resource "aws_iam_role_policy" "s3_bucket_access" {
           "s3:DeleteObject"
         ]
         Resource = [
-          "arn:aws:s3:::${var.project_name}-raw-data",
-          "arn:aws:s3:::${var.project_name}-raw-data/*",
-          "arn:aws:s3:::${var.project_name}-processed-data",
-          "arn:aws:s3:::${var.project_name}-processed-data/*",
-          "arn:aws:s3:::${var.project_name}-model-artifacts",
-          "arn:aws:s3:::${var.project_name}-model-artifacts/*",
-          "arn:aws:s3:::${var.project_name}-monitoring-data",
-          "arn:aws:s3:::${var.project_name}-monitoring-data/*"
+          "arn:aws:s3:::${local.bucket_names.raw_data}",
+          "arn:aws:s3:::${local.bucket_names.raw_data}/*",
+          "arn:aws:s3:::${local.bucket_names.processed_data}",
+          "arn:aws:s3:::${local.bucket_names.processed_data}/*",
+          "arn:aws:s3:::${local.bucket_names.model_artifacts}",
+          "arn:aws:s3:::${local.bucket_names.model_artifacts}/*",
+          "arn:aws:s3:::${local.bucket_names.monitoring_data}",
+          "arn:aws:s3:::${local.bucket_names.monitoring_data}/*"
         ]
       }
     ]

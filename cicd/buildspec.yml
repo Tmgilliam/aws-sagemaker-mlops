@@ -1,0 +1,66 @@
+# AWS CodeBuild buildspec for SageMaker MLOps Pipeline
+# Used by CodePipeline for CI/CD automation
+
+version: 0.2
+
+env:
+  variables:
+    PYTHON_VERSION: "3.10"
+  parameter-store:
+    SAGEMAKER_ROLE_ARN: "/erp-delay-risk/sagemaker-role-arn"
+    S3_BUCKET: "/erp-delay-risk/s3-bucket"
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.10
+    commands:
+      - echo "Installing dependencies..."
+      - pip install --upgrade pip
+      - pip install -r requirements.txt
+      - pip install pytest pytest-cov ruff
+
+  pre_build:
+    commands:
+      - echo "Running linting..."
+      - ruff check . || true
+      - echo "Running unit tests..."
+      - pytest tests/ -v --cov=pipeline --cov=inference --cov-report=xml
+      - echo "Generating sample data..."
+      - python scripts/generate_sample_data.py --output data/erp_features.csv --rows 1000
+      - echo "Running local pipeline test..."
+      - python scripts/run_local.py --input data/erp_features.csv --output-dir local_output --f1-threshold 0.5
+
+  build:
+    commands:
+      - echo "Build started on `date`"
+      - echo "Upserting SageMaker Pipeline..."
+      - |
+        python pipeline/pipeline_definition.py \
+          --role $SAGEMAKER_ROLE_ARN \
+          --bucket $S3_BUCKET \
+          --region $AWS_REGION \
+          --pipeline-name erp-delay-risk-pipeline
+
+  post_build:
+    commands:
+      - echo "Build completed on `date`"
+      - echo "Pipeline upserted successfully"
+
+artifacts:
+  files:
+    - pipeline/**/*
+    - inference/**/*
+    - monitoring/**/*
+    - requirements.txt
+  name: mlops-artifacts
+
+reports:
+  pytest-reports:
+    files:
+      - coverage.xml
+    file-format: COBERTURAXML
+
+cache:
+  paths:
+    - '/root/.cache/pip/**/*'

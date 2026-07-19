@@ -1,32 +1,20 @@
 # S3 buckets for ERP delay risk MLOps — separation of concerns
-
-variable "project_name" {
-  type    = string
-  default = "erp-delay-risk"
-}
-
-variable "account_id" {
-  type = string
-}
-
-locals {
-  bucket_suffix = "${var.account_id}-${var.project_name}"
-}
+# Variables are defined in variables.tf
 
 resource "aws_s3_bucket" "raw_data" {
-  bucket = "${local.bucket_suffix}-raw-data"
+  bucket = local.bucket_names.raw_data
 }
 
 resource "aws_s3_bucket" "processed_data" {
-  bucket = "${local.bucket_suffix}-processed-data"
+  bucket = local.bucket_names.processed_data
 }
 
 resource "aws_s3_bucket" "model_artifacts" {
-  bucket = "${local.bucket_suffix}-model-artifacts"
+  bucket = local.bucket_names.model_artifacts
 }
 
 resource "aws_s3_bucket" "monitoring_data" {
-  bucket = "${local.bucket_suffix}-monitoring-data"
+  bucket = local.bucket_names.monitoring_data
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "raw_data_lifecycle" {
