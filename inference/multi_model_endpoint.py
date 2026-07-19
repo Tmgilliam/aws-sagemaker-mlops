@@ -13,7 +13,6 @@ from typing import Any, Dict, List, Optional
 
 import boto3
 import sagemaker
-from sagemaker.model import Model
 from sagemaker.multidatamodel import MultiDataModel
 
 logger = logging.getLogger(__name__)

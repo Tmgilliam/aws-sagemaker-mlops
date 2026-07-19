@@ -350,15 +350,14 @@ def create_clarify_config_cli():
     parser.add_argument("--output-file", help="Output config JSON file")
     args = parser.parse_args()
     
-    config = ClarifyConfiguration(
+    # Create configuration (can be extended for full API usage)
+    _ = ClarifyConfiguration(
         role_arn=args.role,
         s3_data_input_path=args.input_path,
         s3_output_path=args.output_path,
         model_name=args.model_name,
         endpoint_name=args.endpoint_name,
     )
-    
-    full_config = config.get_full_config(facet_name=args.facet)
     
     config_dict = {
         "data_config": {

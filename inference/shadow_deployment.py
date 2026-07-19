@@ -8,13 +8,11 @@ from __future__ import annotations
 
 import json
 import logging
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import boto3
-import sagemaker
 
 logger = logging.getLogger(__name__)
 

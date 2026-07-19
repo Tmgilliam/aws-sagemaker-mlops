@@ -10,7 +10,7 @@ import json
 import logging
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import boto3
 
@@ -272,7 +272,6 @@ class AlertHandler:
         violations: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
         """Build a structured alert for Model Monitor violations."""
-        from monitoring.data_quality_monitor import DataQualityMonitor
         
         violation_summary = []
         for v in violations[:5]:
