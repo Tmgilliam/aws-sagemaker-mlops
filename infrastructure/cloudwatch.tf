@@ -5,7 +5,7 @@
 resource "aws_sns_topic" "alerts" {
   count = var.enable_cloudwatch_alarms ? 1 : 0
   name  = "${local.name_prefix}-alerts"
-  
+
   kms_master_key_id = var.enable_kms_encryption ? aws_kms_key.ml_artifacts[0].id : null
 
   tags = {
@@ -160,8 +160,8 @@ resource "aws_cloudwatch_metric_alarm" "model_monitor_violations" {
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    EndpointName     = "${local.name_prefix}-endpoint"
-    MonitoringType   = "DataQuality"
+    EndpointName   = "${local.name_prefix}-endpoint"
+    MonitoringType = "DataQuality"
   }
 
   tags = {
@@ -259,7 +259,7 @@ resource "aws_cloudwatch_dashboard" "mlops" {
         width  = 24
         height = 4
         properties = {
-          title  = "Alarm Status"
+          title = "Alarm Status"
           alarms = [
             "arn:aws:cloudwatch:${var.aws_region}:${var.account_id}:alarm:${local.name_prefix}-endpoint-latency-high",
             "arn:aws:cloudwatch:${var.aws_region}:${var.account_id}:alarm:${local.name_prefix}-endpoint-errors-high",

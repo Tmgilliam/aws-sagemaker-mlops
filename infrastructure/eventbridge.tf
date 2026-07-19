@@ -81,7 +81,7 @@ resource "aws_cloudwatch_event_rule" "pipeline_state_change" {
     source      = ["aws.sagemaker"]
     detail-type = ["SageMaker Pipeline Execution State Change"]
     detail = {
-      pipelineName = ["${local.name_prefix}-pipeline"]
+      pipelineName                   = ["${local.name_prefix}-pipeline"]
       currentPipelineExecutionStatus = ["Succeeded", "Failed", "Stopped"]
     }
   })
@@ -126,11 +126,11 @@ resource "aws_lambda_function" "event_handler" {
 
   environment {
     variables = {
-      PROJECT_NAME     = var.project_name
-      ENVIRONMENT      = var.environment
-      SNS_TOPIC_ARN    = var.enable_cloudwatch_alarms ? aws_sns_topic.alerts[0].arn : ""
-      PIPELINE_NAME    = "${local.name_prefix}-pipeline"
-      ENDPOINT_NAME    = "${local.name_prefix}-endpoint"
+      PROJECT_NAME  = var.project_name
+      ENVIRONMENT   = var.environment
+      SNS_TOPIC_ARN = var.enable_cloudwatch_alarms ? aws_sns_topic.alerts[0].arn : ""
+      PIPELINE_NAME = "${local.name_prefix}-pipeline"
+      ENDPOINT_NAME = "${local.name_prefix}-endpoint"
     }
   }
 

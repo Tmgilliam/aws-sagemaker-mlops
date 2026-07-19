@@ -43,10 +43,10 @@ output "encryption" {
 output "monitoring" {
   description = "Monitoring resources"
   value = var.enable_cloudwatch_alarms ? {
-    sns_topic_arn   = aws_sns_topic.alerts[0].arn
-    dashboard_name  = aws_cloudwatch_dashboard.mlops[0].dashboard_name
-    pipeline_logs   = aws_cloudwatch_log_group.sagemaker_pipeline.name
-    endpoint_logs   = aws_cloudwatch_log_group.sagemaker_endpoint.name
+    sns_topic_arn  = aws_sns_topic.alerts[0].arn
+    dashboard_name = aws_cloudwatch_dashboard.mlops[0].dashboard_name
+    pipeline_logs  = aws_cloudwatch_log_group.sagemaker_pipeline.name
+    endpoint_logs  = aws_cloudwatch_log_group.sagemaker_endpoint.name
   } : null
 }
 
@@ -54,8 +54,8 @@ output "monitoring" {
 output "automation" {
   description = "EventBridge automation resources"
   value = var.enable_eventbridge_rules ? {
-    event_bus_name         = aws_cloudwatch_event_bus.mlops[0].name
-    event_handler_lambda   = aws_lambda_function.event_handler[0].arn
+    event_bus_name       = aws_cloudwatch_event_bus.mlops[0].name
+    event_handler_lambda = aws_lambda_function.event_handler[0].arn
   } : null
 }
 
@@ -78,7 +78,7 @@ output "pipeline_config" {
 # Quick start commands
 output "quick_start" {
   description = "Quick start commands for pipeline execution"
-  value = <<-EOT
+  value       = <<-EOT
     # Upload training data
     aws s3 cp data/erp_features.csv s3://${aws_s3_bucket.raw_data.bucket}/raw-data/erp_features.csv
 

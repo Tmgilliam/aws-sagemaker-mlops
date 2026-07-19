@@ -7,7 +7,7 @@ resource "aws_kms_key" "ml_artifacts" {
   description             = "KMS key for ML model artifacts and training data"
   deletion_window_in_days = var.kms_deletion_window_in_days
   enable_key_rotation     = true
-  
+
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -95,7 +95,7 @@ resource "aws_kms_key" "secrets" {
   description             = "KMS key for secrets and credentials"
   deletion_window_in_days = var.kms_deletion_window_in_days
   enable_key_rotation     = true
-  
+
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

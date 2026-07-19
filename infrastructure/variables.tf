@@ -146,20 +146,20 @@ variable "tags" {
   description = "Common tags for all resources"
   type        = map(string)
   default = {
-    Project     = "erp-delay-risk"
-    ManagedBy   = "terraform"
-    Repository  = "aws-sagemaker-mlops"
+    Project    = "erp-delay-risk"
+    ManagedBy  = "terraform"
+    Repository = "aws-sagemaker-mlops"
   }
 }
 
 # Computed locals
 locals {
   name_prefix = "${var.project_name}-${var.environment}"
-  
+
   common_tags = merge(var.tags, {
     Environment = var.environment
   })
-  
+
   bucket_names = {
     raw_data        = "${var.account_id}-${local.name_prefix}-raw-data"
     processed_data  = "${var.account_id}-${local.name_prefix}-processed-data"
